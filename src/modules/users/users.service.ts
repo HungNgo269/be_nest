@@ -28,8 +28,9 @@ export class UsersService {
     });
   }
 
-  findAll(gender?: Gender) {
-    this.logger.log(`Finding users${gender ? ` with gender ${gender}` : ''}`);
+  findAll(genderInput?: string) {
+    const gender = genderInput?.toUpperCase() as Gender | undefined;
+
     return this.database.user.findMany({
       where: gender ? { gender } : undefined,
     });

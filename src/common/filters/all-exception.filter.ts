@@ -7,7 +7,7 @@ import {
 import { BaseExceptionFilter } from '@nestjs/core';
 import { Request, Response } from 'express';
 import { PrismaClientValidationError } from '@prisma/client/runtime/library';
-import { MyLoggerService } from './my-logger/my-logger.service';
+import { MyLoggerService } from '../../my-logger/my-logger.service';
 
 type MyResponseObj = {
   statusCode: number;
