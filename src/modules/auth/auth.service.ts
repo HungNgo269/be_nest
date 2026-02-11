@@ -1,6 +1,5 @@
 import {
   Injectable,
-  NotFoundException,
   UnauthorizedException,
   BadRequestException,
   ForbiddenException,
@@ -82,7 +81,6 @@ export class AuthService {
     if (!isPasswordValid) {
       throw new UnauthorizedException('Wrong credentials');
     }
-
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _password, ...safeUser } = user;
     return safeUser;
@@ -101,7 +99,6 @@ export class AuthService {
     if (!isPasswordValid) {
       return null;
     }
-
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _password, ...safeUser } = user;
     return safeUser;
@@ -110,16 +107,16 @@ export class AuthService {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
         { userId, email },
-        { 
-          secret: process.env.JWT_ACCESS_SECRET as string, 
-          expiresIn: '15m'
+        {
+          secret: process.env.JWT_ACCESS_SECRET as string,
+          expiresIn: '15m',
         },
       ),
       this.jwtService.signAsync(
         { userId, email },
-        { 
-          secret: process.env.JWT_REFRESH_SECRET as string, 
-          expiresIn: '7d'
+        {
+          secret: process.env.JWT_REFRESH_SECRET as string,
+          expiresIn: '7d',
         },
       ),
     ]);
@@ -154,6 +151,33 @@ export class AuthService {
     });
   }
 
+  async removeSpecificRefreshToken(tokenId: string) {
+    await this.database.refreshToken.delete({
+      where: { id: tokenId },
+    });
+  }
+
+  async findRefreshTokenId(
+    userId: string,
+    refreshToken: string,
+  ): Promise<string | null> {
+    const tokensStored = await this.database.refreshToken.findMany({
+      where: { userId },
+    });
+
+    if (!tokensStored.length) return null;
+
+    const matchedToken = await Promise.any(
+      tokensStored.map(async (tokenStored) => {
+        const isValid = await argon2.verify(tokenStored.token, refreshToken);
+        if (isValid) return tokenStored;
+        throw new Error();
+      }),
+    ).catch(() => null);
+
+    return matchedToken?.id || null;
+  }
+
   async refreshTokens(userId: string, refreshToken: string) {
     const user = await this.database.user.findUnique({
       where: { id: userId },
@@ -163,7 +187,7 @@ export class AuthService {
     const tokensStored = await this.database.refreshToken.findMany({
       where: { userId },
     });
-    
+
     if (!tokensStored.length) throw new ForbiddenException('Access Denied');
 
     const matchedToken = await Promise.any(
@@ -176,9 +200,23 @@ export class AuthService {
 
     if (!matchedToken) throw new ForbiddenException('Access Denied');
 
+    try {
+      // Ép kiểu về JwtPayload hoặc object có chứa exp
+      const decoded = this.jwtService.decode(refreshToken) as JwtPayload | null;
+
+      // Kiểm tra decoded tồn tại trước khi check exp
+      if (!decoded || (decoded.exp && decoded.exp * 1000 < Date.now())) {
+        throw new ForbiddenException('Refresh token expired');
+      }
+    } catch (error) {
+      // Nếu là lỗi do mình throw thì ném tiếp, còn không thì báo invalid
+      if (error instanceof ForbiddenException) throw error;
+      throw new ForbiddenException('Invalid refresh token');
+    }
+
     const now = new Date();
     const expiresIn = matchedToken.expiresAt.getTime() - now.getTime();
-    const THRESHOLD = 3* 24 * 60 * 60 * 1000;
+    const THRESHOLD = 3 * 24 * 60 * 60 * 1000;
 
     if (expiresIn < THRESHOLD) {
       await this.database.refreshToken.delete({

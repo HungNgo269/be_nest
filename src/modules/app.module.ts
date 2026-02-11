@@ -13,6 +13,8 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from '../my-logger/my-logger.module';
 import { AllExceptionsFilter } from '../common/filters/all-exception.filter';
 import { AuthModule } from './auth/auth.module';
+import { StorageModule } from './storage/storage.module';
+import { UploadController } from './upload/upload.controller';
 
 @Module({
   imports: [
@@ -28,8 +30,9 @@ import { AuthModule } from './auth/auth.module';
     ]),
     LoggerModule,
     AuthModule,
+    StorageModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, UploadController],
   providers: [
     SnowflakeService,
     AppService,

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCommentDto {
@@ -16,4 +16,13 @@ export class CreateCommentDto {
   @IsNotEmpty()
   @ApiProperty({ example: 'author-id-uuid', description: 'ID of the author' })
   authorId: string;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    example: 'parent-comment-id',
+    description: 'ID of the parent comment (reply target)',
+    required: false,
+  })
+  parentId?: string;
 }

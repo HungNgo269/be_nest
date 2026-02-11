@@ -31,20 +31,40 @@ export class CommentsController {
   @ApiOperation({ summary: 'Get all comments' })
   @ApiQuery({ name: 'postId', required: false })
   @ApiQuery({ name: 'authorId', required: false })
+  @ApiQuery({
+    name: 'parentId',
+    required: false,
+    description: 'Filter by parent comment ID (replies)',
+  })
+  @ApiQuery({
+    name: 'includeReplies',
+    required: false,
+    description: 'Include direct replies (one level)',
+  })
   @ApiResponse({ status: 200, description: 'Return all comments' })
   @Get()
   findAll(
     @Query('postId') postId?: string,
     @Query('authorId') authorId?: string,
+    @Query('parentId') parentId?: string,
+    @Query('includeReplies') includeReplies?: string,
   ) {
+    const withReplies = includeReplies === 'true' || includeReplies === '1';
     const parts = [
       postId ? `postId=${postId}` : null,
       authorId ? `authorId=${authorId}` : null,
+      parentId ? `parentId=${parentId}` : null,
+      withReplies ? 'includeReplies=true' : null,
     ].filter(Boolean);
     const query = parts.length ? `?${parts.join('&')}` : '';
     this.logger.log(`GET /comments${query}`);
 
-    return this.commentsService.findAll(postId, authorId);
+    return this.commentsService.findAll(
+      postId,
+      authorId,
+      parentId,
+      withReplies,
+    );
   }
 
   @Throttle({ short: { ttl: 1000, limit: 3 } })

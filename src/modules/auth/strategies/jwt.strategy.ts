@@ -9,19 +9,7 @@ type JwtPayload = {
 };
 
 const cookieExtractor = (req: Request): string | null => {
-  if (!req?.headers?.cookie) {
-    return null;
-  }
-
-  const cookies = req.headers.cookie.split(';');
-  for (const cookie of cookies) {
-    const [name, ...rest] = cookie.trim().split('=');
-    if (name === 'accessToken') {
-      return decodeURIComponent(rest.join('='));
-    }
-  }
-
-  return null;
+  return req.cookies?.['accessToken'] || null;
 };
 
 @Injectable()

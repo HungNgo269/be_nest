@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
@@ -20,6 +20,10 @@ export class CommentsService {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating comment ${id}`);
 
+    if (commentDto.parentId) {
+      await this.assertValidParent(commentDto.parentId, commentDto.postId);
+    }
+
     return this.database.comment.create({
       data: {
         id: id,
@@ -28,18 +32,33 @@ export class CommentsService {
     });
   }
 
-  findAll(postId?: string, authorId?: string) {
+  findAll(
+    postId?: string,
+    authorId?: string,
+    parentId?: string,
+    includeReplies = false,
+  ) {
+    const effectiveParentId =
+      includeReplies && parentId === undefined ? null : parentId;
     const where =
-      postId || authorId
+      postId || authorId || effectiveParentId !== undefined
         ? {
             ...(postId ? { postId } : {}),
             ...(authorId ? { authorId } : {}),
+            ...(effectiveParentId !== undefined ? { parentId: effectiveParentId } : {}),
           }
         : undefined;
 
     return this.database.comment.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      include: includeReplies
+        ? {
+            replies: {
+              orderBy: { createdAt: 'asc' },
+            },
+          }
+        : undefined,
     });
   }
 
@@ -55,15 +74,25 @@ export class CommentsService {
 
   async update(id: string, updatedComment: UpdateCommentDto) {
     this.logger.log(`Updating comment ${id}`);
-    try {
-      return await this.database.comment.update({
-        where: { id },
-        data: updatedComment,
-      });
-    } catch {
+    const existingComment = await this.database.comment.findUnique({
+      where: { id },
+    });
+    if (!existingComment) {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
     }
+
+    const nextPostId = updatedComment.postId ?? existingComment.postId;
+    const nextParentId = updatedComment.parentId ?? existingComment.parentId;
+
+    if (nextParentId) {
+      await this.assertValidParent(nextParentId, nextPostId, id);
+    }
+
+    return this.database.comment.update({
+      where: { id },
+      data: updatedComment,
+    });
   }
 
   async delete(id: string) {
@@ -73,6 +102,29 @@ export class CommentsService {
     } catch {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
+    }
+  }
+
+  private async assertValidParent(
+    parentId: string,
+    postId: string,
+    commentId?: string,
+  ) {
+    if (commentId && parentId === commentId) {
+      throw new BadRequestException('Cannot reply to itself');
+    }
+
+    const parent = await this.database.comment.findUnique({
+      where: { id: parentId },
+    });
+    if (!parent) {
+      throw new NotFoundException('Parent comment not found');
+    }
+    if (parent.parentId) {
+      throw new BadRequestException('Cannot reply to a reply');
+    }
+    if (parent.postId !== postId) {
+      throw new BadRequestException('Parent comment belongs to a different post');
     }
   }
 }

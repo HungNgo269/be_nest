@@ -7,7 +7,12 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
@@ -15,7 +20,11 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-auth.guard';
-import type { RequestWithUser, RequestWithRefreshToken } from './types/request.types';
+import type {
+  RequestWithUser,
+  RequestWithRefreshToken,
+} from './types/request.types';
+import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -27,6 +36,7 @@ export class AuthController {
     this.logger.setContext(AuthController.name);
   }
 
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @ApiOperation({ summary: 'User register' })
   @ApiResponse({ status: 201, description: 'Register successful' })
   @Post('register')
@@ -34,6 +44,7 @@ export class AuthController {
     return this.authService.register(dto);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'User login' })
   @ApiResponse({ status: 200, description: 'Login successful' })
   @Post('login')
@@ -54,13 +65,13 @@ export class AuthController {
     res.cookie('accessToken', tokens.accessToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'lax',
+      sameSite: 'strict',
     });
 
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'lax',
+      sameSite: 'strict',
       path: '/auth/refresh',
     });
     return { message: 'Logged in ' };
@@ -70,42 +81,60 @@ export class AuthController {
   @ApiOperation({ summary: 'User logout' })
   @ApiResponse({ status: 200, description: 'Logout successful' })
   @Get('logout')
-  async logout(@Req() req: RequestWithUser, @Res({ passthrough: true }) res: Response) {
+  async logout(
+    @Req() req: RequestWithUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const user = req.user;
-    await this.authService.removeRefreshTokenInDb(user.userId);
+    const refreshToken = req.cookies?.['refreshToken'];
+
+    if (refreshToken) {
+      const tokenId = await this.authService.findRefreshTokenId(
+        user.userId,
+        refreshToken,
+      );
+      if (tokenId) {
+        await this.authService.removeSpecificRefreshToken(tokenId);
+      }
+    }
+
     res.clearCookie('accessToken', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      sameSite: 'strict',
     });
     res.clearCookie('refreshToken', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      sameSite: 'strict',
       path: '/auth/refresh',
     });
     return { message: 'Logged out successfully' };
   }
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(RefreshTokenGuard)
   @ApiOperation({ summary: 'Refresh access token' })
   @ApiResponse({ status: 200, description: 'Tokens refreshed' })
   @Post('refresh')
-  async refresh(@Req() req: RequestWithRefreshToken, @Res({ passthrough: true }) res: Response) {
+  async refresh(
+    @Req() req: RequestWithRefreshToken,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const userId = req.user.userId;
     const refreshToken = req.user.refreshToken;
     const tokens = await this.authService.refreshTokens(userId, refreshToken);
-    
+
     const isProduction = process.env.NODE_ENV === 'production';
     res.cookie('accessToken', tokens.accessToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'lax',
+      sameSite: 'strict',
     });
 
     res.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'lax',
+      sameSite: 'strict',
       path: '/auth/refresh',
     });
 

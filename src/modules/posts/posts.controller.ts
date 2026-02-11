@@ -9,7 +9,7 @@ import {
   Query,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -29,7 +29,11 @@ export class PostsController {
 
   @SkipThrottle({ default: false })
   @ApiOperation({ summary: 'Get all posts' })
-  @ApiQuery({ name: 'authorId', required: false, description: 'Filter by author ID' })
+  @ApiQuery({
+    name: 'authorId',
+    required: false,
+    description: 'Filter by author ID',
+  })
   @ApiResponse({ status: 200, description: 'Return all posts' })
   @Get()
   findAll(@Query('authorId') authorId?: string) {

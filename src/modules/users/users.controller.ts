@@ -9,14 +9,12 @@ import {
   Query,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-
-
 
 @ApiTags('Users')
 @SkipThrottle()
@@ -32,12 +30,12 @@ export class UsersController {
   @Get()
   @ApiOperation({ summary: 'Get all users' })
   @ApiResponse({ status: 200, description: 'Return all users' })
-  @ApiQuery({ 
-  name: 'gender', 
-  required: false,  
-  enum: ['MALE', 'FEMALE'],
-  description: 'Filter by gender'
-})
+  @ApiQuery({
+    name: 'gender',
+    required: false,
+    enum: ['MALE', 'FEMALE'],
+    description: 'Filter by gender',
+  })
   findAll(@Query('gender') gender?: 'MALE' | 'FEMALE') {
     this.logger.log(`GET /users${gender ? `?gender=${gender}` : ''}`);
     return this.usersService.findAll(gender);
