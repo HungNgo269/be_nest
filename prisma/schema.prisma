@@ -33,11 +33,14 @@ model User {
   sentRequests     Friendship[]   @relation("sentRequests")
   receivedRequests Friendship[]   @relation("receivedRequests")
   notifications    Notification[]
+  
+  sentMessages              Message[]                @relation("sentMessages")
+  conversationParticipants  ConversationParticipant[]
+  messageReadReceipts       MessageReadReceipt[]
 
   @@index([email])
   @@index([latitude, longitude])
 }
-
 
 model RefreshToken {
   id        String   @id @default(cuid())
@@ -138,6 +141,88 @@ model Notification {
   @@index([userId, isRead, createdAt(sort: Desc)])
 }
 
+
+model Conversation {
+  id        String   @id
+  isGroup   Boolean  @default(false)
+  name      String?  
+  avatarUrl String?  
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([updatedAt(sort: Desc)])
+}
+
+model ConversationParticipant {
+  id             String   @id
+  conversationId String
+  userId         String
+  
+  lastReadAt     DateTime?
+  lastReadMessageId String?
+  
+  isMuted        Boolean  @default(false)
+  isArchived     Boolean  @default(false)
+
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, isArchived])
+  @@index([conversationId])
+}
+
+model Message {
+  id             String      @id
+  conversationId String
+  senderId       String
+  
+  content        String?
+  mediaUrls      String[]    @default([])
+  messageType    MessageType @default(TEXT)
+  
+  replyToId      String?
+  
+  isEdited       Boolean     @default(false)
+  isDeleted      Boolean     @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("sentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo      Message?     @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]    @relation("MessageReplies")
+  
+  readReceipts MessageReadReceipt[]
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@index([senderId])
+  @@index([replyToId])
+}
+
+model MessageReadReceipt {
+  id        String   @id
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@index([userId])
+}
+
+
 enum Gender {
   MALE
   FEMALE
@@ -155,4 +240,15 @@ enum NotificationType {
   COMMENT
   FRIEND_REQUEST
   FRIEND_ACCEPTED
+  NEW_MESSAGE
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  FILE
+  LOCATION
+  SYSTEM
 }

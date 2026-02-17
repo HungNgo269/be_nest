@@ -201,15 +201,14 @@ export class AuthService {
     if (!matchedToken) throw new ForbiddenException('Access Denied');
 
     try {
-      // Ép kiểu về JwtPayload hoặc object có chứa exp
-      const decoded = this.jwtService.decode(refreshToken) as JwtPayload | null;
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const decoded = this.jwtService.decode(refreshToken);
 
-      // Kiểm tra decoded tồn tại trước khi check exp
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       if (!decoded || (decoded.exp && decoded.exp * 1000 < Date.now())) {
         throw new ForbiddenException('Refresh token expired');
       }
     } catch (error) {
-      // Nếu là lỗi do mình throw thì ném tiếp, còn không thì báo invalid
       if (error instanceof ForbiddenException) throw error;
       throw new ForbiddenException('Invalid refresh token');
     }
