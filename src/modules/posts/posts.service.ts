@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -45,26 +49,40 @@ export class PostsService {
     return post;
   }
 
-  async update(id: string, updatedPost: UpdatePostDto) {
+  async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
     this.logger.log(`Updating post ${id}`);
-    try {
-      return await this.database.post.update({
-        where: { id },
-        data: updatedPost,
-      });
-    } catch {
+    const existingPost = await this.database.post.findUnique({
+      where: { id },
+    });
+    if (!existingPost) {
       this.logger.warn(`Post not found: ${id}`);
       throw new NotFoundException('Post not found');
     }
+
+    if (existingPost.authorId !== requestUserId) {
+      throw new ForbiddenException('You can only update your own post');
+    }
+
+    return this.database.post.update({
+      where: { id },
+      data: updatedPost,
+    });
   }
 
-  async delete(id: string) {
+  async delete(id: string, requestUserId: string) {
     this.logger.log(`Deleting post ${id}`);
-    try {
-      return await this.database.post.delete({ where: { id } });
-    } catch {
+    const existingPost = await this.database.post.findUnique({
+      where: { id },
+    });
+    if (!existingPost) {
       this.logger.warn(`Post not found: ${id}`);
       throw new NotFoundException('Post not found');
     }
+
+    if (existingPost.authorId !== requestUserId) {
+      throw new ForbiddenException('You can only delete your own post');
+    }
+
+    return this.database.post.delete({ where: { id } });
   }
 }

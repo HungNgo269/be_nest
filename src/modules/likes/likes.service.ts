@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateLikeDto } from './dto/create-like.dto';
@@ -61,12 +65,15 @@ export class LikesService {
     return like;
   }
 
-  async update(id: string, updatedLike: UpdateLikeDto) {
+  async update(id: string, requestUserId: string, updatedLike: UpdateLikeDto) {
     this.logger.log(`Updating like ${id}`);
     const existingLike = await this.database.like.findUnique({ where: { id } });
     if (!existingLike) {
       this.logger.warn(`Like not found: ${id}`);
       throw new NotFoundException('Like not found');
+    }
+    if (existingLike.userId !== requestUserId) {
+      throw new ForbiddenException('You can only update your own like');
     }
 
     const shouldMove =
@@ -97,12 +104,15 @@ export class LikesService {
     });
   }
 
-  async delete(id: string) {
+  async delete(id: string, requestUserId: string) {
     this.logger.log(`Deleting like ${id}`);
     const existingLike = await this.database.like.findUnique({ where: { id } });
     if (!existingLike) {
       this.logger.warn(`Like not found: ${id}`);
       throw new NotFoundException('Like not found');
+    }
+    if (existingLike.userId !== requestUserId) {
+      throw new ForbiddenException('You can only delete your own like');
     }
 
     const [like] = await this.database.$transaction([

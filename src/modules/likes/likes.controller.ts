@@ -7,14 +7,24 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { LikesService } from './likes.service';
 import { CreateLikeDto } from './dto/create-like.dto';
 import { UpdateLikeDto } from './dto/update-like.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import type { RequestWithUser } from '../auth/types/request.types';
 
 @ApiTags('Likes')
 @SkipThrottle()
@@ -52,27 +62,40 @@ export class LikesController {
     return this.likesService.findOne(id);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Create like' })
   @ApiResponse({ status: 201, description: 'Like created' })
   @Post()
-  create(@Body(ValidationPipe) createLikeDto: CreateLikeDto) {
-    return this.likesService.create(createLikeDto);
+  create(
+    @Req() req: RequestWithUser,
+    @Body(ValidationPipe) createLikeDto: CreateLikeDto,
+  ) {
+    return this.likesService.create({
+      ...createLikeDto,
+      userId: req.user.userId,
+    });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Update like' })
   @ApiResponse({ status: 200, description: 'Like updated' })
   @Patch(':id')
   update(
+    @Req() req: RequestWithUser,
     @Param('id') id: string,
     @Body(ValidationPipe) updateLikeDto: UpdateLikeDto,
   ) {
-    return this.likesService.update(id, updateLikeDto);
+    return this.likesService.update(id, req.user.userId, updateLikeDto);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Delete like' })
   @ApiResponse({ status: 200, description: 'Like deleted' })
   @Delete(':id')
-  delete(@Param('id') id: string) {
-    return this.likesService.delete(id);
+  delete(@Req() req: RequestWithUser, @Param('id') id: string) {
+    return this.likesService.delete(id, req.user.userId);
   }
 }

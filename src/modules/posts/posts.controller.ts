@@ -7,14 +7,24 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import type { RequestWithUser } from '../auth/types/request.types';
 
 @ApiTags('Posts')
 @SkipThrottle()
@@ -49,27 +59,40 @@ export class PostsController {
     return this.postsService.findOne(id);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Create post' })
   @ApiResponse({ status: 201, description: 'Post created' })
   @Post()
-  create(@Body(ValidationPipe) createPostDto: CreatePostDto) {
-    return this.postsService.create(createPostDto);
+  create(
+    @Req() req: RequestWithUser,
+    @Body(ValidationPipe) createPostDto: CreatePostDto,
+  ) {
+    return this.postsService.create({
+      ...createPostDto,
+      authorId: req.user.userId,
+    });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Update post' })
   @ApiResponse({ status: 200, description: 'Post updated' })
   @Patch(':id')
   update(
+    @Req() req: RequestWithUser,
     @Param('id') id: string,
     @Body(ValidationPipe) updatePostDto: UpdatePostDto,
   ) {
-    return this.postsService.update(id, updatePostDto);
+    return this.postsService.update(id, req.user.userId, updatePostDto);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Delete post' })
   @ApiResponse({ status: 200, description: 'Post deleted' })
   @Delete(':id')
-  delete(@Param('id') id: string) {
-    return this.postsService.delete(id);
+  delete(@Req() req: RequestWithUser, @Param('id') id: string) {
+    return this.postsService.delete(id, req.user.userId);
   }
 }

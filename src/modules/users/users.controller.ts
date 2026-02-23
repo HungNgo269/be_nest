@@ -7,6 +7,8 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
@@ -15,6 +17,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import type { RequestWithUser } from '../auth/types/request.types';
 
 @ApiTags('Users')
 @SkipThrottle()
@@ -39,6 +43,25 @@ export class UsersController {
   findAll(@Query('gender') gender?: 'MALE' | 'FEMALE') {
     this.logger.log(`GET /users${gender ? `?gender=${gender}` : ''}`);
     return this.usersService.findAll(gender);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiResponse({ status: 200, description: 'Return current user profile' })
+  findMe(@Req() req: RequestWithUser) {
+    return this.usersService.findOne(req.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me')
+  @ApiOperation({ summary: 'Update current user profile' })
+  @ApiResponse({ status: 200, description: 'Current user updated' })
+  updateMe(
+    @Req() req: RequestWithUser,
+    @Body(ValidationPipe) userUpdate: UpdateUserDto,
+  ) {
+    return this.usersService.update(req.user.userId, userUpdate);
   }
   @Throttle({ short: { ttl: 1000, limit: 3 } })
   @ApiOperation({ summary: 'Get user by id' })

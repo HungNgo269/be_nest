@@ -26,6 +26,8 @@ import type {
 } from './types/request.types';
 import { Throttle } from '@nestjs/throttler';
 
+const REFRESH_COOKIE_PATH = '/api/auth/refresh';
+
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -72,9 +74,9 @@ export class AuthController {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'strict',
-      path: '/auth/refresh',
+      path: REFRESH_COOKIE_PATH,
     });
-    return { message: 'Logged in ' };
+    return { message: 'Logged in', user };
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
@@ -86,6 +88,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = req.user;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const refreshToken = req.cookies?.['refreshToken'];
 
     if (refreshToken) {
@@ -96,6 +99,8 @@ export class AuthController {
       if (tokenId) {
         await this.authService.removeSpecificRefreshToken(tokenId);
       }
+    } else {
+      await this.authService.removeRefreshTokenInDb(user.userId);
     }
 
     res.clearCookie('accessToken', {
@@ -107,7 +112,7 @@ export class AuthController {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
-      path: '/auth/refresh',
+      path: REFRESH_COOKIE_PATH,
     });
     return { message: 'Logged out successfully' };
   }
@@ -131,12 +136,14 @@ export class AuthController {
       sameSite: 'strict',
     });
 
-    res.cookie('refreshToken', tokens.refreshToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'strict',
-      path: '/auth/refresh',
-    });
+    if (tokens.refreshToken) {
+      res.cookie('refreshToken', tokens.refreshToken, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: 'strict',
+        path: REFRESH_COOKIE_PATH,
+      });
+    }
 
     return { message: 'Tokens refreshed' };
   }

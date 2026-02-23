@@ -7,14 +7,24 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import type { RequestWithUser } from '../auth/types/request.types';
 
 @ApiTags('Comments')
 @SkipThrottle()
@@ -75,27 +85,40 @@ export class CommentsController {
     return this.commentsService.findOne(id);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Create comment' })
   @ApiResponse({ status: 201, description: 'Comment created' })
   @Post()
-  create(@Body(ValidationPipe) createCommentDto: CreateCommentDto) {
-    return this.commentsService.create(createCommentDto);
+  create(
+    @Req() req: RequestWithUser,
+    @Body(ValidationPipe) createCommentDto: CreateCommentDto,
+  ) {
+    return this.commentsService.create({
+      ...createCommentDto,
+      authorId: req.user.userId,
+    });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Update comment' })
   @ApiResponse({ status: 200, description: 'Comment updated' })
   @Patch(':id')
   update(
+    @Req() req: RequestWithUser,
     @Param('id') id: string,
     @Body(ValidationPipe) updateCommentDto: UpdateCommentDto,
   ) {
-    return this.commentsService.update(id, updateCommentDto);
+    return this.commentsService.update(id, req.user.userId, updateCommentDto);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Delete comment' })
   @ApiResponse({ status: 200, description: 'Comment deleted' })
   @Delete(':id')
-  delete(@Param('id') id: string) {
-    return this.commentsService.delete(id);
+  delete(@Req() req: RequestWithUser, @Param('id') id: string) {
+    return this.commentsService.delete(id, req.user.userId);
   }
 }

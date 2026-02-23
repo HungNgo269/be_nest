@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
@@ -45,7 +50,9 @@ export class CommentsService {
         ? {
             ...(postId ? { postId } : {}),
             ...(authorId ? { authorId } : {}),
-            ...(effectiveParentId !== undefined ? { parentId: effectiveParentId } : {}),
+            ...(effectiveParentId !== undefined
+              ? { parentId: effectiveParentId }
+              : {}),
           }
         : undefined;
 
@@ -72,7 +79,11 @@ export class CommentsService {
     return comment;
   }
 
-  async update(id: string, updatedComment: UpdateCommentDto) {
+  async update(
+    id: string,
+    requestUserId: string,
+    updatedComment: UpdateCommentDto,
+  ) {
     this.logger.log(`Updating comment ${id}`);
     const existingComment = await this.database.comment.findUnique({
       where: { id },
@@ -80,6 +91,9 @@ export class CommentsService {
     if (!existingComment) {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
+    }
+    if (existingComment.authorId !== requestUserId) {
+      throw new ForbiddenException('You can only update your own comment');
     }
 
     const nextPostId = updatedComment.postId ?? existingComment.postId;
@@ -95,14 +109,19 @@ export class CommentsService {
     });
   }
 
-  async delete(id: string) {
+  async delete(id: string, requestUserId: string) {
     this.logger.log(`Deleting comment ${id}`);
-    try {
-      return await this.database.comment.delete({ where: { id } });
-    } catch {
+    const existingComment = await this.database.comment.findUnique({
+      where: { id },
+    });
+    if (!existingComment) {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
     }
+    if (existingComment.authorId !== requestUserId) {
+      throw new ForbiddenException('You can only delete your own comment');
+    }
+    return this.database.comment.delete({ where: { id } });
   }
 
   private async assertValidParent(
@@ -124,7 +143,9 @@ export class CommentsService {
       throw new BadRequestException('Cannot reply to a reply');
     }
     if (parent.postId !== postId) {
-      throw new BadRequestException('Parent comment belongs to a different post');
+      throw new BadRequestException(
+        'Parent comment belongs to a different post',
+      );
     }
   }
 }

@@ -9,6 +9,7 @@ type JwtPayload = {
 };
 
 const cookieExtractor = (req: Request): string | null => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return
   return req.cookies?.['accessToken'] || null;
 };
 
@@ -26,6 +27,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   validate(payload: JwtPayload) {
-    return { id: payload.userId, email: payload.email };
+    return {
+      id: payload.userId,
+      userId: payload.userId,
+      email: payload.email,
+    };
   }
 }

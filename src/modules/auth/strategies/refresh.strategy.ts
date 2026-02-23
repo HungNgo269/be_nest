@@ -14,6 +14,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
         (req: Request) => {
           let token = null;
           if (req && req.cookies) {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             token = req.cookies['refreshToken'];
           }
           return token;
@@ -25,10 +26,13 @@ export class RefreshTokenStrategy extends PassportStrategy(
   }
 
   validate(req: Request, payload: any) {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const refreshToken = req.cookies['refreshToken'];
     if (!refreshToken) throw new ForbiddenException('Refresh token malformed');
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return {
       ...payload,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       refreshToken,
     };
   }
