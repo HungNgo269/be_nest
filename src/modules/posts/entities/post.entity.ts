@@ -7,9 +7,12 @@ export class Post {
   @ApiProperty({ example: 'This is a post content about my day!' })
   content: string;
 
-  @ApiProperty({ 
-    example: ['https://example.com/image1.jpg', 'https://example.com/image2.jpg'],
-    type: [String]
+  @ApiProperty({
+    example: [
+      'https://example.com/image1.jpg',
+      'https://example.com/image2.jpg',
+    ],
+    type: [String],
   })
   mediaUrls: string[];
 

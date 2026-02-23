@@ -45,19 +45,14 @@ export class CommentsService {
   ) {
     const effectiveParentId =
       includeReplies && parentId === undefined ? null : parentId;
-    const where =
-      postId || authorId || effectiveParentId !== undefined
-        ? {
-            ...(postId ? { postId } : {}),
-            ...(authorId ? { authorId } : {}),
-            ...(effectiveParentId !== undefined
-              ? { parentId: effectiveParentId }
-              : {}),
-          }
-        : undefined;
 
     return this.database.comment.findMany({
-      where,
+      where: {
+        postId: postId ?? undefined,
+        authorId: authorId ?? undefined,
+        parentId:
+          effectiveParentId === undefined ? undefined : effectiveParentId,
+      },
       orderBy: { createdAt: 'desc' },
       include: includeReplies
         ? {

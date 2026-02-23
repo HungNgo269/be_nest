@@ -23,7 +23,6 @@ export class StorageService {
   }
 
   async createPublicUploadUrl(contentType: string) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
     const fileKey = `public/${uuidv4()}`;
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_PUBLIC,
@@ -40,7 +39,6 @@ export class StorageService {
   }
 
   async createPrivateUploadUrl(contentType: string) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
     const fileKey = `private/${uuidv4()}`;
 
     const command = new PutObjectCommand({

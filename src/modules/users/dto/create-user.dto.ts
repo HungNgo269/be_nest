@@ -12,7 +12,11 @@ export class CreateUserDto {
   @IsEnum(['MALE', 'FEMALE'], {
     message: 'Gender not valid',
   })
-  @ApiProperty({ enum: ['MALE', 'FEMALE'], example: 'MALE', description: 'User gender' })
+  @ApiProperty({
+    enum: ['MALE', 'FEMALE'],
+    example: 'MALE',
+    description: 'User gender',
+  })
   gender: 'MALE' | 'FEMALE';
   @IsString()
   @IsNotEmpty()

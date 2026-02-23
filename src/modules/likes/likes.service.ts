@@ -41,16 +41,11 @@ export class LikesService {
   }
 
   findAll(postId?: string, userId?: string) {
-    const where =
-      postId || userId
-        ? {
-            ...(postId ? { postId } : {}),
-            ...(userId ? { userId } : {}),
-          }
-        : undefined;
-
     return this.database.like.findMany({
-      where,
+      where: {
+        postId: postId ?? undefined,
+        userId: userId ?? undefined,
+      },
       orderBy: { createdAt: 'desc' },
     });
   }

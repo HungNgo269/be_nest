@@ -18,10 +18,18 @@ export class RegisterDto {
   @IsEnum(['MALE', 'FEMALE'], {
     message: 'Gender not valid',
   })
-  @ApiProperty({ enum: ['MALE', 'FEMALE'], example: 'MALE', description: 'User gender' })
+  @ApiProperty({
+    enum: ['MALE', 'FEMALE'],
+    example: 'MALE',
+    description: 'User gender',
+  })
   gender: 'MALE' | 'FEMALE';
   @IsString()
   @MinLength(6, { message: 'Password length at least 6 characters' })
-  @ApiProperty({ example: 'password123', description: 'User password', minLength: 6 })
+  @ApiProperty({
+    example: 'password123',
+    description: 'User password',
+    minLength: 6,
+  })
   password: string;
 }

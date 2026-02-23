@@ -4,7 +4,10 @@ import { ApiProperty } from '@nestjs/swagger';
 export class CreateCommentDto {
   @IsString()
   @IsNotEmpty()
-  @ApiProperty({ example: 'This is a comment', description: 'Content of the comment' })
+  @ApiProperty({
+    example: 'This is a comment',
+    description: 'Content of the comment',
+  })
   content: string;
 
   @IsString()

@@ -91,7 +91,8 @@ export class MesssagesService {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take,
-      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      cursor: query.cursor ? { id: query.cursor } : undefined,
+      skip: query.cursor ? 1 : undefined,
     });
   }
 

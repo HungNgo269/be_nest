@@ -46,8 +46,13 @@ export class ConversationsService {
       );
     }
 
-    if (!isGroup && (createConversationDto.name || createConversationDto.avatarUrl)) {
-      throw new BadRequestException('Direct conversations cannot set name or avatar');
+    if (
+      !isGroup &&
+      (createConversationDto.name || createConversationDto.avatarUrl)
+    ) {
+      throw new BadRequestException(
+        'Direct conversations cannot set name or avatar',
+      );
     }
 
     const allUserIds = [userId, ...participantIds];
@@ -61,7 +66,9 @@ export class ConversationsService {
     }
 
     const conversationId = this.snowflake.generate().toString();
-    this.logger.log(`Creating conversation ${conversationId} for user ${userId}`);
+    this.logger.log(
+      `Creating conversation ${conversationId} for user ${userId}`,
+    );
 
     const participantCreates = allUserIds.map((id) => ({
       id: this.snowflake.generate().toString(),
@@ -72,8 +79,8 @@ export class ConversationsService {
       data: {
         id: conversationId,
         isGroup,
-        name: isGroup ? createConversationDto.name ?? null : null,
-        avatarUrl: isGroup ? createConversationDto.avatarUrl ?? null : null,
+        name: isGroup ? (createConversationDto.name ?? null) : null,
+        avatarUrl: isGroup ? (createConversationDto.avatarUrl ?? null) : null,
         participants: {
           create: participantCreates,
         },
@@ -106,13 +113,14 @@ export class ConversationsService {
           some: {
             userId,
             leftAt: null,
-            ...(includeArchived ? {} : { isArchived: false }),
+            isArchived: includeArchived ? undefined : false,
           },
         },
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take,
-      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
+      cursor: query.cursor ? { id: query.cursor } : undefined,
+      skip: query.cursor ? 1 : undefined,
       include: {
         participants: {
           select: {
@@ -166,7 +174,11 @@ export class ConversationsService {
     return conversation;
   }
 
-  async update(id: string, userId: string, updateConversationDto: UpdateConversationDto) {
+  async update(
+    id: string,
+    userId: string,
+    updateConversationDto: UpdateConversationDto,
+  ) {
     this.logger.log(`Updating conversation ${id} for user ${userId}`);
 
     await this.assertParticipant(id, userId);
@@ -201,7 +213,9 @@ export class ConversationsService {
     userId: string,
     updateDto: UpdateConversationPreferencesDto,
   ) {
-    this.logger.log(`Updating preferences for conversation ${id} by user ${userId}`);
+    this.logger.log(
+      `Updating preferences for conversation ${id} by user ${userId}`,
+    );
     await this.assertParticipant(id, userId);
 
     if (updateDto.isArchived === undefined && updateDto.isMuted === undefined) {
@@ -237,7 +251,9 @@ export class ConversationsService {
       }
 
       if (message.conversationId !== id) {
-        throw new BadRequestException('Message does not belong to conversation');
+        throw new BadRequestException(
+          'Message does not belong to conversation',
+        );
       }
     }
 
@@ -260,7 +276,9 @@ export class ConversationsService {
     userId: string,
     addParticipantsDto: AddParticipantsDto,
   ) {
-    this.logger.log(`Adding participants to conversation ${id} by user ${userId}`);
+    this.logger.log(
+      `Adding participants to conversation ${id} by user ${userId}`,
+    );
 
     await this.assertParticipant(id, userId);
 
@@ -274,7 +292,9 @@ export class ConversationsService {
     }
 
     if (!conversation.isGroup) {
-      throw new BadRequestException('Only group conversations can add participants');
+      throw new BadRequestException(
+        'Only group conversations can add participants',
+      );
     }
 
     const participantIds = this.normalizeParticipantIds(
@@ -331,7 +351,9 @@ export class ConversationsService {
     }
 
     if (!conversation.isGroup) {
-      throw new BadRequestException('Only group conversations can remove participants');
+      throw new BadRequestException(
+        'Only group conversations can remove participants',
+      );
     }
 
     const existing = await this.database.conversationParticipant.findUnique({
@@ -425,9 +447,7 @@ export class ConversationsService {
     const missingIds = userIds.filter((id) => !existingIds.has(id));
 
     if (missingIds.length > 0) {
-      throw new NotFoundException(
-        `Users not found: ${missingIds.join(', ')}`,
-      );
+      throw new NotFoundException(`Users not found: ${missingIds.join(', ')}`);
     }
   }
 
@@ -451,7 +471,9 @@ export class ConversationsService {
           return false;
         }
 
-        const ids = candidate.participants.map((participant) => participant.userId);
+        const ids = candidate.participants.map(
+          (participant) => participant.userId,
+        );
         return userIds.every((id) => ids.includes(id));
       }) ?? null
     );
