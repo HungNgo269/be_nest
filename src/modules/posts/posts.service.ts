@@ -32,11 +32,65 @@ export class PostsService {
     });
   }
 
-  findAll(authorId?: string) {
-    return this.database.post.findMany({
+  async findAll(authorId?: string, viewerId?: string) {
+    const posts = await this.database.post.findMany({
       where: authorId ? { authorId } : undefined,
       orderBy: { createdAt: 'desc' },
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        comments: {
+          orderBy: { createdAt: 'asc' },
+          include: {
+            author: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: { likes: true },
+        },
+      },
     });
+
+    const likedPostIds = new Set<string>();
+    if (viewerId && posts.length > 0) {
+      const likes = await this.database.like.findMany({
+        where: {
+          userId: viewerId,
+          postId: { in: posts.map((p) => p.id) },
+        },
+        select: { postId: true },
+      });
+      for (const like of likes) {
+        likedPostIds.add(like.postId);
+      }
+    }
+
+    return posts.map((post) => ({
+      id: post.id,
+      content: post.content,
+      mediaUrls: post.mediaUrls,
+      createdAt: post.createdAt,
+      author: post.author,
+      comments: post.comments.map((comment) => ({
+        id: comment.id,
+        content: comment.content,
+        createdAt: comment.createdAt,
+        author: comment.author,
+      })),
+      likesCount: post._count.likes,
+      likedByMe: likedPostIds.has(post.id),
+    }));
   }
 
   async findOne(id: string) {

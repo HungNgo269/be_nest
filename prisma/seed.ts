@@ -30,7 +30,6 @@ function embeddingToSql(embedding: number[]): Prisma.Sql {
 }
 
 async function clearData() {
-  // Delete in child-to-parent order to avoid FK violations.
   await prisma.messageReadReceipt.deleteMany();
   await prisma.message.deleteMany();
   await prisma.conversationParticipant.deleteMany();

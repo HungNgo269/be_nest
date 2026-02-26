@@ -11,14 +11,15 @@ datasource db {
 }
 
 model User {
-  id           String                       @id
-  name         String
-  email        String                       @unique
-  password     String
-  bio          String?
-  bioEmbedding Unsupported("vector(1024)")? 
-  gender       Gender
-  avatarUrl    String?
+  id            String                       @id
+  name          String
+  handle        String?                      @unique
+  email         String                       @unique
+  password      String
+  bio           String?
+  bioEmbedding  Unsupported("vector(1024)")?
+  gender        Gender
+  avatarUrl     String?
   refreshTokens RefreshToken[]
 
   latitude  Float?
@@ -33,35 +34,35 @@ model User {
   sentRequests     Friendship[]   @relation("sentRequests")
   receivedRequests Friendship[]   @relation("receivedRequests")
   notifications    Notification[]
-  
-  sentMessages              Message[]                @relation("sentMessages")
-  conversationParticipants  ConversationParticipant[]
-  messageReadReceipts       MessageReadReceipt[]
+
+  sentMessages             Message[]                 @relation("sentMessages")
+  conversationParticipants ConversationParticipant[]
+  messageReadReceipts      MessageReadReceipt[]
 
   @@index([email])
   @@index([latitude, longitude])
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
-  token     String   @unique 
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-  deviceInfo String? 
-  
+  id         String   @id @default(cuid())
+  token      String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  deviceInfo String?
+
   @@index([userId])
   @@index([token])
 }
 
 model Post {
-  id                String                       @id
-  content           String
-  contentEmbedding  Unsupported("vector(1024)")?
-  mediaUrls         String[]                     @default([])
-  likesCount        Int                          @default(0)
-  authorId          String
+  id               String                       @id
+  content          String
+  contentEmbedding Unsupported("vector(1024)")?
+  mediaUrls        String[]                     @default([])
+  likesCount       Int                          @default(0)
+  authorId         String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -75,17 +76,17 @@ model Post {
 }
 
 model Comment {
-  id        String   @id
-  content   String
-  postId    String
-  authorId  String
-  parentId  String?
+  id       String  @id
+  content  String
+  postId   String
+  authorId String
+  parentId String?
 
   createdAt DateTime @default(now())
 
-  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  parent Comment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies Comment[] @relation("CommentReplies")
 
   @@index([postId, createdAt(sort: Desc)])
@@ -94,9 +95,9 @@ model Comment {
 }
 
 model Like {
-  id        String   @id
-  userId    String
-  postId    String
+  id     String @id
+  userId String
+  postId String
 
   createdAt DateTime @default(now())
 
@@ -141,12 +142,11 @@ model Notification {
   @@index([userId, isRead, createdAt(sort: Desc)])
 }
 
-
 model Conversation {
-  id        String   @id
-  isGroup   Boolean  @default(false)
-  name      String?  
-  avatarUrl String?  
+  id        String  @id
+  isGroup   Boolean @default(false)
+  name      String?
+  avatarUrl String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -158,18 +158,18 @@ model Conversation {
 }
 
 model ConversationParticipant {
-  id             String   @id
+  id             String @id
   conversationId String
   userId         String
-  
-  lastReadAt     DateTime?
-  lastReadMessageId String?
-  
-  isMuted        Boolean  @default(false)
-  isArchived     Boolean  @default(false)
 
-  joinedAt  DateTime @default(now())
-  leftAt    DateTime?
+  lastReadAt        DateTime?
+  lastReadMessageId String?
+
+  isMuted    Boolean @default(false)
+  isArchived Boolean @default(false)
+
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -180,19 +180,19 @@ model ConversationParticipant {
 }
 
 model Message {
-  id             String      @id
+  id             String @id
   conversationId String
   senderId       String
-  
-  content        String?
-  mediaUrls      String[]    @default([])
-  messageType    MessageType @default(TEXT)
-  
-  replyToId      String?
-  
-  isEdited       Boolean     @default(false)
-  isDeleted      Boolean     @default(false)
-  
+
+  content     String?
+  mediaUrls   String[]    @default([])
+  messageType MessageType @default(TEXT)
+
+  replyToId String?
+
+  isEdited  Boolean @default(false)
+  isDeleted Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -200,7 +200,7 @@ model Message {
   sender       User         @relation("sentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   replyTo      Message?     @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies      Message[]    @relation("MessageReplies")
-  
+
   readReceipts MessageReadReceipt[]
 
   @@index([conversationId, createdAt(sort: Desc)])
@@ -221,7 +221,6 @@ model MessageReadReceipt {
   @@index([messageId])
   @@index([userId])
 }
-
 
 enum Gender {
   MALE

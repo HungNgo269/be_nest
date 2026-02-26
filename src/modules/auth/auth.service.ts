@@ -37,11 +37,25 @@ export class AuthService {
 
     const id = this.snowflake.generate().toString();
 
+    let baseHandle = (rest.name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.+|\.+$/g, '');
+    if (!baseHandle) baseHandle = email.split('@')[0] || 'user';
+
+    let handle = baseHandle;
+    let suffix = 1;
+    while (await this.database.user.findUnique({ where: { handle } })) {
+      handle = `${baseHandle}.${suffix}`;
+      suffix++;
+    }
+
     return this.database.user.create({
       data: {
         id: id,
         email: email,
         password: hashedPassword,
+        handle: handle,
         ...rest,
       },
     });

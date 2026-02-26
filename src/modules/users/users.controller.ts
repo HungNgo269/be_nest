@@ -54,6 +54,37 @@ export class UsersController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('me/profile')
+  @ApiOperation({ summary: 'Get current user profile with paginated posts' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number (default 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Page size (default 5, max 20)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Return current user profile and paginated posts',
+  })
+  findMyProfile(
+    @Req() req: RequestWithUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedPage = Number.parseInt(page ?? '1', 10);
+    const parsedLimit = Number.parseInt(limit ?? '5', 10);
+    return this.usersService.findProfileWithPosts(req.user.userId, {
+      page: Number.isFinite(parsedPage) ? parsedPage : 1,
+      limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
+      viewerId: req.user.userId,
+    });
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Patch('me')
   @ApiOperation({ summary: 'Update current user profile' })
   @ApiResponse({ status: 200, description: 'Current user updated' })
@@ -69,6 +100,35 @@ export class UsersController {
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.usersService.findOne(id);
+  }
+
+  @Get(':id/profile')
+  @ApiOperation({ summary: 'Get user profile with paginated posts' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number (default 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Page size (default 5, max 20)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Return user profile and paginated posts',
+  })
+  findUserProfile(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedPage = Number.parseInt(page ?? '1', 10);
+    const parsedLimit = Number.parseInt(limit ?? '5', 10);
+    return this.usersService.findProfileWithPosts(id, {
+      page: Number.isFinite(parsedPage) ? parsedPage : 1,
+      limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
+    });
   }
   @ApiOperation({ summary: 'Create user' })
   @ApiResponse({ status: 201, description: 'User created' })

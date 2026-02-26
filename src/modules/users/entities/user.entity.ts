@@ -8,6 +8,9 @@ export class User {
   @ApiProperty({ example: 'John Doe' })
   name: string;
 
+  @ApiPropertyOptional({ example: 'john.doe' })
+  handle: string | null;
+
   @ApiProperty({ example: 'user@example.com' })
   email: string;
 

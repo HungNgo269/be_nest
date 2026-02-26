@@ -24,7 +24,11 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import type { RequestWithUser } from '../auth/types/request.types';
+import type { Request } from 'express';
+
+type MaybeAuthRequest = Request & { user?: { userId: string } };
 
 @ApiTags('Posts')
 @SkipThrottle()
@@ -38,17 +42,22 @@ export class PostsController {
   }
 
   @SkipThrottle({ default: false })
-  @ApiOperation({ summary: 'Get all posts' })
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: 'Get all posts with nested author, comments, likes' })
   @ApiQuery({
     name: 'authorId',
     required: false,
     description: 'Filter by author ID',
   })
-  @ApiResponse({ status: 200, description: 'Return all posts' })
+  @ApiResponse({ status: 200, description: 'Return all posts with nested data' })
   @Get()
-  findAll(@Query('authorId') authorId?: string) {
+  findAll(
+    @Req() req: MaybeAuthRequest,
+    @Query('authorId') authorId?: string,
+  ) {
+    const viewerId = req.user?.userId;
     this.logger.log(`GET /posts${authorId ? `?authorId=${authorId}` : ''}`);
-    return this.postsService.findAll(authorId);
+    return this.postsService.findAll(authorId, viewerId);
   }
 
   @Throttle({ short: { ttl: 1000, limit: 3 } })
