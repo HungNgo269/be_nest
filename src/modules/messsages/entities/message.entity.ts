@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { MessageType } from '@prisma/client';
 import { MESSAGE_TYPE_VALUES } from '../constants/message-type.constants';
 
-export class Messsage {
+export class Message {
   @ApiProperty({ example: '1234567890123456789' })
   id: string;
 

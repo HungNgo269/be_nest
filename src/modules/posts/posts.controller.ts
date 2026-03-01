@@ -43,18 +43,20 @@ export class PostsController {
 
   @SkipThrottle({ default: false })
   @UseGuards(OptionalJwtAuthGuard)
-  @ApiOperation({ summary: 'Get all posts with nested author, comments, likes' })
+  @ApiOperation({
+    summary: 'Get all posts with nested author, comments, likes',
+  })
   @ApiQuery({
     name: 'authorId',
     required: false,
     description: 'Filter by author ID',
   })
-  @ApiResponse({ status: 200, description: 'Return all posts with nested data' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return all posts with nested data',
+  })
   @Get()
-  findAll(
-    @Req() req: MaybeAuthRequest,
-    @Query('authorId') authorId?: string,
-  ) {
+  findAll(@Req() req: MaybeAuthRequest, @Query('authorId') authorId?: string) {
     const viewerId = req.user?.userId;
     this.logger.log(`GET /posts${authorId ? `?authorId=${authorId}` : ''}`);
     return this.postsService.findAll(authorId, viewerId);

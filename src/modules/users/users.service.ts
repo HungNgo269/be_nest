@@ -23,25 +23,28 @@ export type UserProfileFeedResponse = {
   };
   posts: Array<{
     id: string;
+    sourcePostId?: string;
     content: string;
     mediaUrls: string[];
     createdAt: Date;
-    author: {
+    sharedAt?: Date;
+    sharedBy?: {
       id: string;
+      handle: string | null;
       name: string;
       email: string;
+      avatarUrl: string | null;
     };
-    comments: Array<{
+    author: {
       id: string;
-      content: string;
-      createdAt: Date;
-      author: {
-        id: string;
-        name: string;
-        email: string;
-      };
-    }>;
+      handle: string | null;
+      name: string;
+      email: string;
+      avatarUrl: string | null;
+    };
+    commentsCount: number;
     likesCount: number;
+    sharesCount: number;
     likedByMe: boolean;
   }>;
   pagination: {
@@ -50,6 +53,34 @@ export type UserProfileFeedResponse = {
     hasMore: boolean;
     totalPosts: number;
   };
+};
+
+type ProfileTimelineItem = {
+  id: string;
+  sourcePostId?: string;
+  content: string;
+  mediaUrls: string[];
+  createdAt: Date;
+  sharedAt?: Date;
+  sharedBy?: {
+    id: string;
+    handle: string | null;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+  };
+  author: {
+    id: string;
+    handle: string | null;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+  };
+  commentsCount: number;
+  likesCount: number;
+  sharesCount: number;
+  targetPostId: string;
+  sortAt: Date;
 };
 
 @Injectable()
@@ -146,12 +177,11 @@ export class UsersService {
     }
 
     const skip = (page - 1) * limit;
-    const [posts, totalPosts] = await this.database.$transaction([
+
+    const [posts, shares] = await this.database.$transaction([
       this.database.post.findMany({
-        where: { authorId: userId },
+        where: { authorId: user.id },
         orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
         include: {
           author: {
             select: {
@@ -159,10 +189,19 @@ export class UsersService {
               handle: true,
               name: true,
               email: true,
+              avatarUrl: true,
             },
           },
-          comments: {
-            orderBy: { createdAt: 'asc' },
+          _count: {
+            select: { likes: true, comments: true, shares: true },
+          },
+        },
+      }),
+      this.database.share.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          post: {
             include: {
               author: {
                 select: {
@@ -170,28 +209,65 @@ export class UsersService {
                   handle: true,
                   name: true,
                   email: true,
+                  avatarUrl: true,
                 },
               },
-            },
-          },
-          _count: {
-            select: {
-              likes: true,
+              _count: {
+                select: { likes: true, comments: true, shares: true },
+              },
             },
           },
         },
       }),
-      this.database.post.count({
-        where: { authorId: userId },
-      }),
     ]);
 
+    const mappedPosts: ProfileTimelineItem[] = posts.map((post) => ({
+      id: post.id,
+      content: post.content,
+      mediaUrls: post.mediaUrls,
+      createdAt: post.createdAt,
+      author: post.author,
+      commentsCount: post._count.comments,
+      likesCount: post._count.likes,
+      sharesCount: post._count.shares,
+      targetPostId: post.id,
+      sortAt: post.createdAt,
+    }));
+
+    const mappedShares: ProfileTimelineItem[] = shares.map((share) => ({
+      id: share.id,
+      sourcePostId: share.post.id,
+      content: share.post.content,
+      mediaUrls: share.post.mediaUrls,
+      createdAt: share.createdAt,
+      sharedAt: share.createdAt,
+      sharedBy: {
+        id: user.id,
+        handle: user.handle,
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+      },
+      author: share.post.author,
+      commentsCount: share.post._count.comments,
+      likesCount: share.post._count.likes,
+      sharesCount: share.post._count.shares,
+      targetPostId: share.post.id,
+      sortAt: share.createdAt,
+    }));
+
+    const timeline = [...mappedPosts, ...mappedShares].sort(
+      (a, b) => b.sortAt.getTime() - a.sortAt.getTime(),
+    );
+    const totalPosts = timeline.length;
+    const paginatedItems = timeline.slice(skip, skip + limit);
+
     const likedByMeByPostId = new Set<string>();
-    if (params?.viewerId && posts.length > 0) {
+    if (params?.viewerId && paginatedItems.length > 0) {
       const likes = await this.database.like.findMany({
         where: {
           userId: params.viewerId,
-          postId: { in: posts.map((post) => post.id) },
+          postId: { in: paginatedItems.map((post) => post.targetPostId) },
         },
         select: {
           postId: true,
@@ -211,25 +287,24 @@ export class UsersService {
         gender: user.gender,
         avatarUrl: user.avatarUrl,
       },
-      posts: posts.map((post) => ({
+      posts: paginatedItems.map((post) => ({
         id: post.id,
+        sourcePostId: post.sourcePostId,
         content: post.content,
         mediaUrls: post.mediaUrls,
         createdAt: post.createdAt,
+        sharedAt: post.sharedAt,
+        sharedBy: post.sharedBy,
         author: post.author,
-        comments: post.comments.map((comment) => ({
-          id: comment.id,
-          content: comment.content,
-          createdAt: comment.createdAt,
-          author: comment.author,
-        })),
-        likesCount: post._count.likes,
-        likedByMe: likedByMeByPostId.has(post.id),
+        commentsCount: post.commentsCount,
+        likesCount: post.likesCount,
+        sharesCount: post.sharesCount,
+        likedByMe: likedByMeByPostId.has(post.targetPostId),
       })),
       pagination: {
         page,
         limit,
-        hasMore: skip + posts.length < totalPosts,
+        hasMore: skip + paginatedItems.length < totalPosts,
         totalPosts,
       },
     };

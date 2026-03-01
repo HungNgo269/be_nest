@@ -29,6 +29,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   posts            Post[]
+  shares           Share[]
   comments         Comment[]
   likes            Like[]
   sentRequests     Friendship[]   @relation("sentRequests")
@@ -70,9 +71,25 @@ model Post {
   author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   comments Comment[]
   likes    Like[]
+  shares   Share[]
 
   @@index([authorId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
+}
+
+model Share {
+  id     String @id
+  userId String
+  postId String
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([postId])
 }
 
 model Comment {
@@ -165,9 +182,6 @@ model ConversationParticipant {
   lastReadAt        DateTime?
   lastReadMessageId String?
 
-  isMuted    Boolean @default(false)
-  isArchived Boolean @default(false)
-
   joinedAt DateTime  @default(now())
   leftAt   DateTime?
 
@@ -175,7 +189,6 @@ model ConversationParticipant {
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([conversationId, userId])
-  @@index([userId, isArchived])
   @@index([conversationId])
 }
 

@@ -11,7 +11,6 @@ import { AddParticipantsDto } from './dto/add-participants.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
 import { MarkConversationReadDto } from './dto/mark-conversation-read.dto';
-import { UpdateConversationPreferencesDto } from './dto/update-conversation-preferences.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -89,8 +88,6 @@ export class ConversationsService {
         participants: {
           select: {
             userId: true,
-            isMuted: true,
-            isArchived: true,
             joinedAt: true,
             leftAt: true,
           },
@@ -105,15 +102,12 @@ export class ConversationsService {
         ? DEFAULT_PAGE_SIZE
         : Math.min(MAX_PAGE_SIZE, Math.max(1, query.limit));
 
-    const includeArchived = query.includeArchived ?? false;
-
     return this.database.conversation.findMany({
       where: {
         participants: {
           some: {
             userId,
             leftAt: null,
-            isArchived: includeArchived ? undefined : false,
           },
         },
       },
@@ -125,8 +119,6 @@ export class ConversationsService {
         participants: {
           select: {
             userId: true,
-            isMuted: true,
-            isArchived: true,
             lastReadAt: true,
             lastReadMessageId: true,
             joinedAt: true,
@@ -152,8 +144,6 @@ export class ConversationsService {
         participants: {
           select: {
             userId: true,
-            isMuted: true,
-            isArchived: true,
             lastReadAt: true,
             lastReadMessageId: true,
             joinedAt: true,
@@ -204,34 +194,6 @@ export class ConversationsService {
       data: {
         name: updateConversationDto.name,
         avatarUrl: updateConversationDto.avatarUrl,
-      },
-    });
-  }
-
-  async updatePreferences(
-    id: string,
-    userId: string,
-    updateDto: UpdateConversationPreferencesDto,
-  ) {
-    this.logger.log(
-      `Updating preferences for conversation ${id} by user ${userId}`,
-    );
-    await this.assertParticipant(id, userId);
-
-    if (updateDto.isArchived === undefined && updateDto.isMuted === undefined) {
-      throw new BadRequestException('No fields provided for update');
-    }
-
-    return this.database.conversationParticipant.update({
-      where: {
-        conversationId_userId: {
-          conversationId: id,
-          userId,
-        },
-      },
-      data: {
-        isArchived: updateDto.isArchived,
-        isMuted: updateDto.isMuted,
       },
     });
   }

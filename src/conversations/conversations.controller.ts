@@ -27,7 +27,6 @@ import { AddParticipantsDto } from './dto/add-participants.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
 import { MarkConversationReadDto } from './dto/mark-conversation-read.dto';
-import { UpdateConversationPreferencesDto } from './dto/update-conversation-preferences.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
 
 type AuthenticatedRequest = Request & {
@@ -101,22 +100,6 @@ export class ConversationsController {
       id,
       req.user.id,
       updateConversationDto,
-    );
-  }
-
-  @ApiOperation({ summary: 'Update conversation preferences for current user' })
-  @ApiParam({ name: 'id', description: 'Conversation ID' })
-  @ApiResponse({ status: 200, description: 'Preferences updated' })
-  @Patch(':id/preferences')
-  updatePreferences(
-    @Param('id') id: string,
-    @Body(ValidationPipe) updateDto: UpdateConversationPreferencesDto,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.conversationsService.updatePreferences(
-      id,
-      req.user.id,
-      updateDto,
     );
   }
 

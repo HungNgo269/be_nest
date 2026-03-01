@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { MesssagesController } from './messsages.controller';
-import { MesssagesService } from './messsages.service';
+import { MessagesController } from './messages.controller';
+import { MessagesService } from './messages.service';
 
-describe('MesssagesController', () => {
-  let controller: MesssagesController;
+describe('MessagesController', () => {
+  let controller: MessagesController;
   const serviceMock = {
     create: jest.fn(),
     findConversationMessages: jest.fn(),
@@ -14,16 +14,16 @@ describe('MesssagesController', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [MesssagesController],
+      controllers: [MessagesController],
       providers: [
         {
-          provide: MesssagesService,
+          provide: MessagesService,
           useValue: serviceMock,
         },
       ],
     }).compile();
 
-    controller = module.get<MesssagesController>(MesssagesController);
+    controller = module.get<MessagesController>(MessagesController);
   });
 
   it('should be defined', () => {

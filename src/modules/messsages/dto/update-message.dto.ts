@@ -1,8 +1,8 @@
 import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
-import { CreateMesssageDto } from './create-messsage.dto';
+import { CreateMessageDto } from './create-message.dto';
 
-export class UpdateMesssageDto extends PartialType(CreateMesssageDto) {
+export class UpdateMessageDto extends PartialType(CreateMessageDto) {
   @IsOptional()
   @IsString()
   @ApiPropertyOptional({

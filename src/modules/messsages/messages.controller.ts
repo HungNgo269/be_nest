@@ -22,10 +22,10 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CreateMesssageDto } from './dto/create-messsage.dto';
-import { ListConversationMesssagesQueryDto } from './dto/list-conversation-messsages-query.dto';
-import { UpdateMesssageDto } from './dto/update-messsage.dto';
-import { MesssagesService } from './messsages.service';
+import { CreateMessageDto } from './dto/create-message.dto';
+import { ListConversationMessagesQueryDto } from './dto/list-conversation-messages-query.dto';
+import { UpdateMessageDto } from './dto/update-message.dto';
+import { MessagesService } from './messages.service';
 
 type AuthenticatedRequest = Request & {
   user: {
@@ -38,9 +38,9 @@ type AuthenticatedRequest = Request & {
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @SkipThrottle()
-@Controller('messsages')
-export class MesssagesController {
-  constructor(private readonly messsagesService: MesssagesService) {}
+@Controller('Messages')
+export class MessagesController {
+  constructor(private readonly MessagesService: MessagesService) {}
 
   @ApiOperation({ summary: 'Send a message in a conversation' })
   @ApiParam({ name: 'conversationId', description: 'Conversation ID' })
@@ -48,13 +48,13 @@ export class MesssagesController {
   @Post('conversations/:conversationId')
   create(
     @Param('conversationId') conversationId: string,
-    @Body(ValidationPipe) createMesssageDto: CreateMesssageDto,
+    @Body(ValidationPipe) createMessageDto: CreateMessageDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.messsagesService.create(
+    return this.MessagesService.create(
       conversationId,
       req.user.id,
-      createMesssageDto,
+      createMessageDto,
     );
   }
 
@@ -74,10 +74,10 @@ export class MesssagesController {
   @Get('conversations/:conversationId')
   findConversationMessages(
     @Param('conversationId') conversationId: string,
-    @Query(ValidationPipe) query: ListConversationMesssagesQueryDto,
+    @Query(ValidationPipe) query: ListConversationMessagesQueryDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.messsagesService.findConversationMessages(
+    return this.MessagesService.findConversationMessages(
       conversationId,
       req.user.id,
       query,
@@ -89,7 +89,7 @@ export class MesssagesController {
   @ApiResponse({ status: 200, description: 'Message returned' })
   @Get(':id')
   findOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
-    return this.messsagesService.findOne(id, req.user.id);
+    return this.MessagesService.findOne(id, req.user.id);
   }
 
   @ApiOperation({ summary: 'Edit your own message' })
@@ -98,10 +98,10 @@ export class MesssagesController {
   @Patch(':id')
   update(
     @Param('id') id: string,
-    @Body(ValidationPipe) updateMesssageDto: UpdateMesssageDto,
+    @Body(ValidationPipe) updateMessageDto: UpdateMessageDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.messsagesService.update(id, req.user.id, updateMesssageDto);
+    return this.MessagesService.update(id, req.user.id, updateMessageDto);
   }
 
   @ApiOperation({ summary: 'Delete your own message (soft delete)' })
@@ -109,6 +109,6 @@ export class MesssagesController {
   @ApiResponse({ status: 200, description: 'Message deleted' })
   @Delete(':id')
   remove(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
-    return this.messsagesService.remove(id, req.user.id);
+    return this.MessagesService.remove(id, req.user.id);
   }
 }

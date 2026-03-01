@@ -194,7 +194,8 @@ async function seedFriendships(userIds: string[]) {
 async function seedPosts(userIds: string[]) {
   const postSeeds = [
     {
-      content: 'Trying NestJS and Prisma together. Very smooth developer experience.',
+      content:
+        'Trying NestJS and Prisma together. Very smooth developer experience.',
       mediaUrls: ['https://picsum.photos/800/600?random=1'],
       authorId: userIds[0],
     },
@@ -416,8 +417,6 @@ async function seedMessaging(userIds: string[]) {
         id: generateId(),
         conversationId: directConversation.id,
         userId: userIds[0],
-        isMuted: false,
-        isArchived: false,
       },
     }),
     prisma.conversationParticipant.create({
@@ -425,8 +424,6 @@ async function seedMessaging(userIds: string[]) {
         id: generateId(),
         conversationId: directConversation.id,
         userId: userIds[1],
-        isMuted: false,
-        isArchived: false,
       },
     }),
     prisma.conversationParticipant.create({
@@ -434,8 +431,6 @@ async function seedMessaging(userIds: string[]) {
         id: generateId(),
         conversationId: groupConversation.id,
         userId: userIds[0],
-        isMuted: false,
-        isArchived: false,
       },
     }),
     prisma.conversationParticipant.create({
@@ -443,8 +438,6 @@ async function seedMessaging(userIds: string[]) {
         id: generateId(),
         conversationId: groupConversation.id,
         userId: userIds[2],
-        isMuted: true,
-        isArchived: false,
       },
     }),
     prisma.conversationParticipant.create({
@@ -452,8 +445,6 @@ async function seedMessaging(userIds: string[]) {
         id: generateId(),
         conversationId: groupConversation.id,
         userId: userIds[3],
-        isMuted: false,
-        isArchived: true,
       },
     }),
   ]);
@@ -574,7 +565,12 @@ async function main() {
   const posts = await seedPosts(userIds);
   const comments = await seedComments(posts, userIds);
   const likes = await seedLikes(posts, userIds);
-  const notifications = await seedNotifications(userIds, posts, comments, friendships);
+  const notifications = await seedNotifications(
+    userIds,
+    posts,
+    comments,
+    friendships,
+  );
   const messaging = await seedMessaging(userIds);
 
   console.log('Seed completed successfully.');

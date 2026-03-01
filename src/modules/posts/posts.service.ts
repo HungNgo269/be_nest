@@ -40,24 +40,15 @@ export class PostsService {
         author: {
           select: {
             id: true,
+            handle: true,
             name: true,
             email: true,
-          },
-        },
-        comments: {
-          orderBy: { createdAt: 'asc' },
-          include: {
-            author: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
+            avatarUrl: true,
+            gender: true,
           },
         },
         _count: {
-          select: { likes: true },
+          select: { likes: true, comments: true, shares: true },
         },
       },
     });
@@ -82,13 +73,9 @@ export class PostsService {
       mediaUrls: post.mediaUrls,
       createdAt: post.createdAt,
       author: post.author,
-      comments: post.comments.map((comment) => ({
-        id: comment.id,
-        content: comment.content,
-        createdAt: comment.createdAt,
-        author: comment.author,
-      })),
+      commentsCount: post._count.comments,
       likesCount: post._count.likes,
+      sharesCount: post._count.shares,
       likedByMe: likedPostIds.has(post.id),
     }));
   }

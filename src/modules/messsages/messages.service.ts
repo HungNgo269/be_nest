@@ -12,27 +12,27 @@ import {
   DEFAULT_MEDIA_MESSAGE_TYPE,
   DEFAULT_TEXT_MESSAGE_TYPE,
 } from './constants/message-type.constants';
-import { CreateMesssageDto } from './dto/create-messsage.dto';
-import { ListConversationMesssagesQueryDto } from './dto/list-conversation-messsages-query.dto';
-import { UpdateMesssageDto } from './dto/update-messsage.dto';
+import { CreateMessageDto } from './dto/create-message.dto';
+import { ListConversationMessagesQueryDto } from './dto/list-conversation-messages-query.dto';
+import { UpdateMessageDto } from './dto/update-message.dto';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 
 @Injectable()
-export class MesssagesService {
+export class MessagesService {
   constructor(
     private readonly database: DatabaseService,
     private readonly logger: MyLoggerService,
     private readonly snowflake: SnowflakeService,
   ) {
-    this.logger.setContext(MesssagesService.name);
+    this.logger.setContext(MessagesService.name);
   }
 
   async create(
     conversationId: string,
     userId: string,
-    createMesssageDto: CreateMesssageDto,
+    createMessageDto: CreateMessageDto,
   ): Promise<Message> {
     const id = this.snowflake.generate().toString();
     this.logger.log(
@@ -40,12 +40,12 @@ export class MesssagesService {
     );
 
     await this.assertParticipant(conversationId, userId);
-    await this.assertReplyTarget(createMesssageDto.replyToId, conversationId);
+    await this.assertReplyTarget(createMessageDto.replyToId, conversationId);
 
     const payload = this.prepareMessagePayload(
-      createMesssageDto.content,
-      createMesssageDto.mediaUrls,
-      createMesssageDto.messageType,
+      createMessageDto.content,
+      createMessageDto.mediaUrls,
+      createMessageDto.messageType,
     );
 
     return this.database.$transaction(async (tx) => {
@@ -57,7 +57,7 @@ export class MesssagesService {
           content: payload.content,
           mediaUrls: payload.mediaUrls,
           messageType: payload.messageType,
-          replyToId: createMesssageDto.replyToId,
+          replyToId: createMessageDto.replyToId,
         },
       });
 
@@ -73,7 +73,7 @@ export class MesssagesService {
   async findConversationMessages(
     conversationId: string,
     userId: string,
-    query: ListConversationMesssagesQueryDto,
+    query: ListConversationMessagesQueryDto,
   ) {
     this.logger.log(
       `Listing messages in conversation ${conversationId} for user ${userId}`,
@@ -113,7 +113,7 @@ export class MesssagesService {
   async update(
     id: string,
     userId: string,
-    updateMesssageDto: UpdateMesssageDto,
+    updateMessageDto: UpdateMessageDto,
   ): Promise<Message> {
     this.logger.log(`Updating message ${id} by user ${userId}`);
 
@@ -135,14 +135,14 @@ export class MesssagesService {
       throw new BadRequestException('Deleted messages cannot be edited');
     }
 
-    if (!this.hasPatchData(updateMesssageDto)) {
+    if (!this.hasPatchData(updateMessageDto)) {
       throw new BadRequestException('No fields provided for update');
     }
 
     const nextReplyToId =
-      updateMesssageDto.replyToId === undefined
+      updateMessageDto.replyToId === undefined
         ? existingMessage.replyToId
-        : updateMesssageDto.replyToId;
+        : updateMessageDto.replyToId;
 
     await this.assertReplyTarget(
       nextReplyToId,
@@ -151,15 +151,15 @@ export class MesssagesService {
     );
 
     const nextContent =
-      updateMesssageDto.content === undefined
+      updateMessageDto.content === undefined
         ? existingMessage.content
-        : updateMesssageDto.content;
+        : updateMessageDto.content;
     const nextMediaUrls =
-      updateMesssageDto.mediaUrls === undefined
+      updateMessageDto.mediaUrls === undefined
         ? existingMessage.mediaUrls
-        : updateMesssageDto.mediaUrls;
+        : updateMessageDto.mediaUrls;
     const nextMessageType =
-      updateMesssageDto.messageType ?? existingMessage.messageType;
+      updateMessageDto.messageType ?? existingMessage.messageType;
 
     const payload = this.prepareMessagePayload(
       nextContent,
@@ -320,12 +320,12 @@ export class MesssagesService {
     }
   }
 
-  private hasPatchData(updateMesssageDto: UpdateMesssageDto) {
+  private hasPatchData(updateMessageDto: UpdateMessageDto) {
     return (
-      updateMesssageDto.content !== undefined ||
-      updateMesssageDto.mediaUrls !== undefined ||
-      updateMesssageDto.messageType !== undefined ||
-      updateMesssageDto.replyToId !== undefined
+      updateMessageDto.content !== undefined ||
+      updateMessageDto.mediaUrls !== undefined ||
+      updateMessageDto.messageType !== undefined ||
+      updateMessageDto.replyToId !== undefined
     );
   }
 

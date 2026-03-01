@@ -15,8 +15,9 @@ import { AllExceptionsFilter } from '../common/filters/all-exception.filter';
 import { AuthModule } from './auth/auth.module';
 import { StorageModule } from './storage/storage.module';
 import { UploadController } from './upload/upload.controller';
-import { MesssagesModule } from './messsages/messsages.module';
+import { MessagesModule } from './Messages/Messages.module';
 import { ConversationsModule } from '../conversations/conversations.module';
+import { SharesModule } from './shares/shares.module';
 
 @Module({
   imports: [
@@ -33,8 +34,9 @@ import { ConversationsModule } from '../conversations/conversations.module';
     LoggerModule,
     AuthModule,
     StorageModule,
-    MesssagesModule,
+    MessagesModule,
     ConversationsModule,
+    SharesModule,
   ],
   controllers: [AppController, UploadController],
   providers: [

@@ -53,14 +53,38 @@ export class CommentsService {
         parentId:
           effectiveParentId === undefined ? undefined : effectiveParentId,
       },
-      orderBy: { createdAt: 'desc' },
-      include: includeReplies
-        ? {
-            replies: {
-              orderBy: { createdAt: 'asc' },
-            },
-          }
-        : undefined,
+      orderBy: { createdAt: 'asc' },
+      include: {
+        author: {
+          select: {
+            id: true,
+            handle: true,
+            name: true,
+            email: true,
+            avatarUrl: true,
+            gender: true,
+          },
+        },
+        ...(includeReplies
+          ? {
+              replies: {
+                orderBy: { createdAt: 'asc' as const },
+                include: {
+                  author: {
+                    select: {
+                      id: true,
+                      handle: true,
+                      name: true,
+                      email: true,
+                      avatarUrl: true,
+                      gender: true,
+                    },
+                  },
+                },
+              },
+            }
+          : {}),
+      },
     });
   }
 

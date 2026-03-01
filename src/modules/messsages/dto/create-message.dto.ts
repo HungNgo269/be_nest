@@ -9,7 +9,7 @@ import {
 import type { MessageType } from '@prisma/client';
 import { MESSAGE_TYPE_VALUES } from '../constants/message-type.constants';
 
-export class CreateMesssageDto {
+export class CreateMessageDto {
   @IsOptional()
   @IsString()
   @MaxLength(4000)
