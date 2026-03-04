@@ -15,7 +15,7 @@ import { AllExceptionsFilter } from '../common/filters/all-exception.filter';
 import { AuthModule } from './auth/auth.module';
 import { StorageModule } from './storage/storage.module';
 import { UploadController } from './upload/upload.controller';
-import { MessagesModule } from './Messages/Messages.module';
+import { MessagesModule } from './messages/messages.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { SharesModule } from './shares/shares.module';
 

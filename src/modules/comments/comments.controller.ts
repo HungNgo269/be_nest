@@ -58,6 +58,8 @@ export class CommentsController {
     @Query('authorId') authorId?: string,
     @Query('parentId') parentId?: string,
     @Query('includeReplies') includeReplies?: string,
+    @Query('skip') skip?: string,
+    @Query('take') take?: string,
   ) {
     const withReplies = includeReplies === 'true' || includeReplies === '1';
     const parts = [
@@ -65,6 +67,8 @@ export class CommentsController {
       authorId ? `authorId=${authorId}` : null,
       parentId ? `parentId=${parentId}` : null,
       withReplies ? 'includeReplies=true' : null,
+      skip ? `skip=${skip}` : null,
+      take ? `take=${take}` : null,
     ].filter(Boolean);
     const query = parts.length ? `?${parts.join('&')}` : '';
     this.logger.log(`GET /comments${query}`);
@@ -74,6 +78,8 @@ export class CommentsController {
       authorId,
       parentId,
       withReplies,
+      skip ? parseInt(skip, 10) : undefined,
+      take ? parseInt(take, 10) : undefined,
     );
   }
 

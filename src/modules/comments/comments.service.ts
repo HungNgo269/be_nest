@@ -42,6 +42,8 @@ export class CommentsService {
     authorId?: string,
     parentId?: string,
     includeReplies = false,
+    skip?: number,
+    take?: number,
   ) {
     const effectiveParentId =
       includeReplies && parentId === undefined ? null : parentId;
@@ -54,6 +56,8 @@ export class CommentsService {
           effectiveParentId === undefined ? undefined : effectiveParentId,
       },
       orderBy: { createdAt: 'asc' },
+      skip,
+      take,
       include: {
         author: {
           select: {
@@ -65,10 +69,14 @@ export class CommentsService {
             gender: true,
           },
         },
+        _count: {
+          select: { replies: true }
+        },
         ...(includeReplies
           ? {
               replies: {
                 orderBy: { createdAt: 'asc' as const },
+                take: 3,
                 include: {
                   author: {
                     select: {
