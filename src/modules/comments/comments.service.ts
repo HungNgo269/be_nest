@@ -70,7 +70,7 @@ export class CommentsService {
           },
         },
         _count: {
-          select: { replies: true }
+          select: { replies: true },
         },
         ...(includeReplies
           ? {
@@ -140,13 +140,23 @@ export class CommentsService {
     this.logger.log(`Deleting comment ${id}`);
     const existingComment = await this.database.comment.findUnique({
       where: { id },
+      include: {
+        post: {
+          select: {
+            authorId: true,
+          },
+        },
+      },
     });
     if (!existingComment) {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
     }
-    if (existingComment.authorId !== requestUserId) {
-      throw new ForbiddenException('You can only delete your own comment');
+    const isPostOwner = existingComment.post.authorId === requestUserId;
+    if (!isPostOwner) {
+      throw new ForbiddenException(
+        'You can only delete comments on your own posts',
+      );
     }
     return this.database.comment.delete({ where: { id } });
   }

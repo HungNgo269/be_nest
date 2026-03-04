@@ -51,15 +51,42 @@ export class PostsController {
     required: false,
     description: 'Filter by author ID',
   })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number (default 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Page size (default 5, max 20)',
+  })
   @ApiResponse({
     status: 200,
-    description: 'Return all posts with nested data',
+    description: 'Return paginated posts with nested data',
   })
   @Get()
-  findAll(@Req() req: MaybeAuthRequest, @Query('authorId') authorId?: string) {
+  findAll(
+    @Req() req: MaybeAuthRequest,
+    @Query('authorId') authorId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
     const viewerId = req.user?.userId;
-    this.logger.log(`GET /posts${authorId ? `?authorId=${authorId}` : ''}`);
-    return this.postsService.findAll(authorId, viewerId);
+    const parsedPage = Number.parseInt(page ?? '1', 10);
+    const parsedLimit = Number.parseInt(limit ?? '5', 10);
+    const queryParams = new URLSearchParams();
+    if (authorId) queryParams.set('authorId', authorId);
+    if (page) queryParams.set('page', page);
+    if (limit) queryParams.set('limit', limit);
+    const queryString = queryParams.toString();
+    this.logger.log(`GET /posts${queryString ? `?${queryString}` : ''}`);
+    return this.postsService.findAll({
+      authorId,
+      viewerId,
+      page: Number.isFinite(parsedPage) ? parsedPage : 1,
+      limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
+    });
   }
 
   @Throttle({ short: { ttl: 1000, limit: 3 } })

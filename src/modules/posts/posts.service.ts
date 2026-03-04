@@ -9,6 +9,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { FeedPostsParams, FeedPostsResponse } from './type/post.type';
 
 @Injectable()
 export class PostsService {
@@ -32,32 +33,44 @@ export class PostsService {
     });
   }
 
-  async findAll(authorId?: string, viewerId?: string) {
-    const posts = await this.database.post.findMany({
-      where: authorId ? { authorId } : undefined,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        author: {
-          select: {
-            id: true,
-            handle: true,
-            name: true,
-            email: true,
-            avatarUrl: true,
-            gender: true,
+  async findAll(
+    params?: FeedPostsParams & { authorId?: string; viewerId?: string },
+  ): Promise<FeedPostsResponse> {
+    const page = Math.max(1, Math.floor(params?.page ?? 1));
+    const limit = Math.min(20, Math.max(1, Math.floor(params?.limit ?? 5)));
+    const skip = (page - 1) * limit;
+    const where = params?.authorId ? { authorId: params.authorId } : undefined;
+
+    const [posts, totalPosts] = await this.database.$transaction([
+      this.database.post.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          author: {
+            select: {
+              id: true,
+              handle: true,
+              name: true,
+              email: true,
+              avatarUrl: true,
+              gender: true,
+            },
+          },
+          _count: {
+            select: { likes: true, comments: true, shares: true },
           },
         },
-        _count: {
-          select: { likes: true, comments: true, shares: true },
-        },
-      },
-    });
+      }),
+      this.database.post.count({ where }),
+    ]);
 
     const likedPostIds = new Set<string>();
-    if (viewerId && posts.length > 0) {
+    if (params?.viewerId && posts.length > 0) {
       const likes = await this.database.like.findMany({
         where: {
-          userId: viewerId,
+          userId: params.viewerId,
           postId: { in: posts.map((p) => p.id) },
         },
         select: { postId: true },
@@ -67,17 +80,25 @@ export class PostsService {
       }
     }
 
-    return posts.map((post) => ({
-      id: post.id,
-      content: post.content,
-      mediaUrls: post.mediaUrls,
-      createdAt: post.createdAt,
-      author: post.author,
-      commentsCount: post._count.comments,
-      likesCount: post._count.likes,
-      sharesCount: post._count.shares,
-      likedByMe: likedPostIds.has(post.id),
-    }));
+    return {
+      posts: posts.map((post) => ({
+        id: post.id,
+        content: post.content,
+        mediaUrls: post.mediaUrls,
+        createdAt: post.createdAt,
+        author: post.author,
+        commentsCount: post._count.comments,
+        likesCount: post._count.likes,
+        sharesCount: post._count.shares,
+        likedByMe: likedPostIds.has(post.id),
+      })),
+      pagination: {
+        page,
+        limit,
+        hasMore: skip + posts.length < totalPosts,
+        totalPosts,
+      },
+    };
   }
 
   async findOne(id: string) {
