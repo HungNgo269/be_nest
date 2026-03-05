@@ -25,7 +25,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
-import type { RequestWithUser } from '../auth/types/request.types';
+import type { RequestWithUser } from '../auth/interface/request.interface';
 import type { Request } from 'express';
 
 type MaybeAuthRequest = Request & { user?: { userId: string } };

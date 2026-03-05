@@ -3,6 +3,7 @@ import { DatabaseService } from '../../database/database.service';
 import { SnowflakeService } from '../../common/snowflake/snowflake.service';
 import { MyLoggerService } from '../../my-logger/my-logger.service';
 import { UserListResponseDto } from '../users/dto/user-list.dto';
+import type { FollowActionResponse } from './type/follow.type';
 
 @Injectable()
 export class FollowsService {
@@ -12,9 +13,9 @@ export class FollowsService {
     private readonly logger: MyLoggerService,
   ) {}
 
-  async followUser(followerId: string, followingId: string) {
+  async followUser(followerId: string, followingId: string): Promise<FollowActionResponse> {
     this.logger.log(`User ${followerId} is following User ${followingId}`);
-    
+
     if (followerId === followingId) {
       throw new Error('You cannot follow yourself');
     }
@@ -58,9 +59,9 @@ export class FollowsService {
     return { success: true, message: 'Followed successfully' };
   }
 
-  async unfollowUser(followerId: string, followingId: string) {
+  async unfollowUser(followerId: string, followingId: string): Promise<FollowActionResponse> {
     this.logger.log(`User ${followerId} is unfollowing User ${followingId}`);
-    
+
     const existingFollow = await this.database.follow.findUnique({
       where: {
         followerId_followingId: {

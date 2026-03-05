@@ -5,8 +5,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Gender, User } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { UserProfileFeedParams, UserProfileFeedResponse } from './type/user.apiType';
-import { ProfileTimelineItem } from './type/user.type';
+import { UserProfileFeedParams, UserProfileFeedResponse } from './interface/user.apiInterface';
+import { ProfileTimelineItem } from './interface/user.interface';
 import { UserListResponseDto } from './dto/user-list.dto';
 
 @Injectable()
@@ -222,6 +222,28 @@ export class UsersService {
       }
     }
 
+    let friendshipStatus: 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED' = 'NONE';
+    if (params?.viewerId && params.viewerId !== user.id) {
+      const friendship = await this.database.friendship.findFirst({
+        where: {
+          OR: [
+            { senderId: params.viewerId, receiverId: user.id },
+            { senderId: user.id, receiverId: params.viewerId },
+          ],
+        },
+      });
+      if (friendship) {
+        if (friendship.status === 'ACCEPTED') {
+          friendshipStatus = 'ACCEPTED';
+        } else if (friendship.status === 'PENDING') {
+          friendshipStatus =
+            friendship.senderId === params.viewerId
+              ? 'PENDING_SENT'
+              : 'PENDING_RECEIVED';
+        }
+      }
+    }
+
     const friendsCount = await this.database.friendship.count({
       where: {
         status: 'ACCEPTED',
@@ -241,6 +263,7 @@ export class UsersService {
         followersCount: user._count?.followers || 0,
         followingCount: user._count?.following || 0,
         isFollowing,
+        friendshipStatus,
       },
       posts: paginatedItems.map((post) => ({
         id: post.id,

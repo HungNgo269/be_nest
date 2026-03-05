@@ -24,7 +24,7 @@ import { UpdateLikeDto } from './dto/update-like.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import type { RequestWithUser } from '../auth/types/request.types';
+import type { RequestWithUser } from '../auth/interface/request.interface';
 
 @ApiTags('Likes')
 @SkipThrottle()

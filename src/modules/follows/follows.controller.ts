@@ -2,7 +2,8 @@ import { Controller, Get, Post, Delete, Param, UseGuards, Req } from '@nestjs/co
 import { FollowsService } from './follows.service';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import type { RequestWithUser } from '../auth/types/request.types';
+import type { RequestWithUser } from '../auth/interface/request.interface';
+import { FollowListResponseDto } from './dto/follow-list-response.dto';
 
 @ApiTags('Follows')
 @Controller('follows')
@@ -10,7 +11,7 @@ export class FollowsController {
   constructor(private readonly followsService: FollowsService) {}
 
   @ApiOperation({ summary: 'Get user followers' })
-  @ApiResponse({ status: 200, description: 'Return user followers' })
+  @ApiResponse({ status: 200, description: 'Return user followers', type: [FollowListResponseDto] })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':id/followers')
@@ -19,7 +20,7 @@ export class FollowsController {
   }
 
   @ApiOperation({ summary: 'Get user following' })
-  @ApiResponse({ status: 200, description: 'Return user following' })
+  @ApiResponse({ status: 200, description: 'Return user following', type: [FollowListResponseDto] })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':id/following')

@@ -1,11 +1,11 @@
 
-export type UserProfileFeedParams = {
+export interface UserProfileFeedParams {
   page?: number;
   limit?: number;
   viewerId?: string;
-};
+}
 
-export type UserProfileFeedResponse = {
+export interface UserProfileFeedResponse {
   user: {
     id: string;
     handle: string | null;
@@ -17,6 +17,7 @@ export type UserProfileFeedResponse = {
     followersCount: number;
     followingCount: number;
     isFollowing: boolean;
+    friendshipStatus: 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED';
   };
   posts: Array<{
     id: string;

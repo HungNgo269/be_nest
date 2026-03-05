@@ -23,7 +23,7 @@ import { RefreshTokenGuard } from './guards/refresh-auth.guard';
 import type {
   RequestWithUser,
   RequestWithRefreshToken,
-} from './types/request.types';
+} from './interface/request.interface';
 import { Throttle } from '@nestjs/throttler';
 
 const REFRESH_COOKIE_PATH = '/api/auth/refresh';

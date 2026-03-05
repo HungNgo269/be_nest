@@ -15,7 +15,7 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import type { RequestWithUser } from '../auth/types/request.types';
+import type { RequestWithUser } from '../auth/interface/request.interface';
 import { CreateShareDto } from './dto/create-share.dto';
 import { SharesService } from './shares.service';
 
