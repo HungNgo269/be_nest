@@ -120,20 +120,11 @@ export class MessagesService {
     const existingMessage = await this.database.message.findUnique({
       where: { id },
     });
-    if (!existingMessage) {
-      this.logger.warn(`Message not found: ${id}`);
+    if (!existingMessage || existingMessage.isDeleted) {
       throw new NotFoundException('Message not found');
     }
 
     await this.assertParticipant(existingMessage.conversationId, userId);
-
-    if (existingMessage.senderId !== userId) {
-      throw new ForbiddenException('You can only edit your own messages');
-    }
-
-    if (existingMessage.isDeleted) {
-      throw new BadRequestException('Deleted messages cannot be edited');
-    }
 
     if (!this.hasPatchData(updateMessageDto)) {
       throw new BadRequestException('No fields provided for update');
@@ -194,20 +185,11 @@ export class MessagesService {
     const existingMessage = await this.database.message.findUnique({
       where: { id },
     });
-    if (!existingMessage) {
-      this.logger.warn(`Message not found: ${id}`);
+    if (!existingMessage || existingMessage.isDeleted) {
       throw new NotFoundException('Message not found');
     }
 
     await this.assertParticipant(existingMessage.conversationId, userId);
-
-    if (existingMessage.senderId !== userId) {
-      throw new ForbiddenException('You can only delete your own messages');
-    }
-
-    if (existingMessage.isDeleted) {
-      return existingMessage;
-    }
 
     const [message] = await this.database.$transaction([
       this.database.message.update({

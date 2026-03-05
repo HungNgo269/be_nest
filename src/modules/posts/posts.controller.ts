@@ -25,6 +25,8 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
+import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
+import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import type { Request } from 'express';
 
@@ -113,7 +115,8 @@ export class PostsController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, IsOwnerGuard)
+  @CheckOwnership('post', 'authorId')
   @ApiOperation({ summary: 'Update post' })
   @ApiResponse({ status: 200, description: 'Post updated' })
   @Patch(':id')
@@ -126,7 +129,8 @@ export class PostsController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, IsOwnerGuard)
+  @CheckOwnership('post', 'authorId')
   @ApiOperation({ summary: 'Delete post' })
   @ApiResponse({ status: 200, description: 'Post deleted' })
   @Delete(':id')

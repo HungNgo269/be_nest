@@ -24,6 +24,8 @@ import { UpdateLikeDto } from './dto/update-like.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
+import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 
 @ApiTags('Likes')
@@ -78,7 +80,8 @@ export class LikesController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, IsOwnerGuard)
+  @CheckOwnership('like', 'userId')
   @ApiOperation({ summary: 'Update like' })
   @ApiResponse({ status: 200, description: 'Like updated' })
   @Patch(':id')
@@ -91,7 +94,8 @@ export class LikesController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, IsOwnerGuard)
+  @CheckOwnership('like', 'userId')
   @ApiOperation({ summary: 'Delete like' })
   @ApiResponse({ status: 200, description: 'Like deleted' })
   @Delete(':id')

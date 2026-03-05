@@ -26,6 +26,8 @@ import { CreateMessageDto } from './dto/create-message.dto';
 import { ListConversationMessagesQueryDto } from './dto/list-conversation-messages-query.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { MessagesService } from './messages.service';
+import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
+import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
 
 type AuthenticatedRequest = Request & {
   user: {
@@ -93,6 +95,8 @@ export class MessagesController {
   }
 
   @ApiOperation({ summary: 'Edit your own message' })
+  @UseGuards(IsOwnerGuard)
+  @CheckOwnership('message', 'senderId')
   @ApiParam({ name: 'id', description: 'Message ID' })
   @ApiResponse({ status: 200, description: 'Message updated' })
   @Patch(':id')
@@ -105,6 +109,8 @@ export class MessagesController {
   }
 
   @ApiOperation({ summary: 'Delete your own message (soft delete)' })
+  @UseGuards(IsOwnerGuard)
+  @CheckOwnership('message', 'senderId')
   @ApiParam({ name: 'id', description: 'Message ID' })
   @ApiResponse({ status: 200, description: 'Message deleted' })
   @Delete(':id')

@@ -1,5 +1,4 @@
 import {
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -113,17 +112,6 @@ export class PostsService {
 
   async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
     this.logger.log(`Updating post ${id}`);
-    const existingPost = await this.database.post.findUnique({
-      where: { id },
-    });
-    if (!existingPost) {
-      this.logger.warn(`Post not found: ${id}`);
-      throw new NotFoundException('Post not found');
-    }
-
-    if (existingPost.authorId !== requestUserId) {
-      throw new ForbiddenException('You can only update your own post');
-    }
 
     return this.database.post.update({
       where: { id },
@@ -133,17 +121,6 @@ export class PostsService {
 
   async delete(id: string, requestUserId: string) {
     this.logger.log(`Deleting post ${id}`);
-    const existingPost = await this.database.post.findUnique({
-      where: { id },
-    });
-    if (!existingPost) {
-      this.logger.warn(`Post not found: ${id}`);
-      throw new NotFoundException('Post not found');
-    }
-
-    if (existingPost.authorId !== requestUserId) {
-      throw new ForbiddenException('You can only delete your own post');
-    }
 
     return this.database.post.delete({ where: { id } });
   }

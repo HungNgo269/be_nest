@@ -24,6 +24,8 @@ import { UpdateCommentDto } from './dto/update-comment.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
+import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 
 @ApiTags('Comments')
@@ -107,7 +109,8 @@ export class CommentsController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, IsOwnerGuard)
+  @CheckOwnership('comment', 'authorId')
   @ApiOperation({ summary: 'Update comment' })
   @ApiResponse({ status: 200, description: 'Comment updated' })
   @Patch(':id')
@@ -120,7 +123,8 @@ export class CommentsController {
   }
 
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, IsOwnerGuard)
+  @CheckOwnership('comment', ['authorId', 'post.authorId'])
   @ApiOperation({ summary: 'Delete comment' })
   @ApiResponse({ status: 200, description: 'Comment deleted' })
   @Delete(':id')

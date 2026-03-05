@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -119,9 +118,6 @@ export class CommentsService {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
     }
-    if (existingComment.authorId !== requestUserId) {
-      throw new ForbiddenException('You can only update your own comment');
-    }
 
     const nextPostId = updatedComment.postId ?? existingComment.postId;
     const nextParentId = updatedComment.parentId ?? existingComment.parentId;
@@ -138,26 +134,7 @@ export class CommentsService {
 
   async delete(id: string, requestUserId: string) {
     this.logger.log(`Deleting comment ${id}`);
-    const existingComment = await this.database.comment.findUnique({
-      where: { id },
-      include: {
-        post: {
-          select: {
-            authorId: true,
-          },
-        },
-      },
-    });
-    if (!existingComment) {
-      this.logger.warn(`Comment not found: ${id}`);
-      throw new NotFoundException('Comment not found');
-    }
-    const isPostOwner = existingComment.post.authorId === requestUserId;
-    if (!isPostOwner) {
-      throw new ForbiddenException(
-        'You can only delete comments on your own posts',
-      );
-    }
+    
     return this.database.comment.delete({ where: { id } });
   }
 
