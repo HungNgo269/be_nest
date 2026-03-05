@@ -40,6 +40,9 @@ model User {
   conversationParticipants ConversationParticipant[]
   messageReadReceipts      MessageReadReceipt[]
 
+  followers Follow[] @relation("UserFollowers")
+  following Follow[] @relation("UserFollowing")
+
   @@index([email])
   @@index([latitude, longitude])
 }
@@ -141,6 +144,20 @@ model Friendship {
   @@unique([senderId, receiverId])
   @@index([receiverId, status])
   @@index([senderId, status])
+}
+
+model Follow {
+  id          String   @id
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
 }
 
 model Notification {
@@ -253,6 +270,7 @@ enum NotificationType {
   FRIEND_REQUEST
   FRIEND_ACCEPTED
   NEW_MESSAGE
+  NEW_FOLLOWER
 }
 
 enum MessageType {

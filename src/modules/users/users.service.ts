@@ -5,83 +5,9 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Gender, User } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-
-export type UserProfileFeedParams = {
-  page?: number;
-  limit?: number;
-  viewerId?: string;
-};
-
-export type UserProfileFeedResponse = {
-  user: {
-    id: string;
-    handle: string | null;
-    name: string;
-    email: string;
-    gender: string;
-    avatarUrl: string | null;
-  };
-  posts: Array<{
-    id: string;
-    sourcePostId?: string;
-    content: string;
-    mediaUrls: string[];
-    createdAt: Date;
-    sharedAt?: Date;
-    sharedBy?: {
-      id: string;
-      handle: string | null;
-      name: string;
-      email: string;
-      avatarUrl: string | null;
-    };
-    author: {
-      id: string;
-      handle: string | null;
-      name: string;
-      email: string;
-      avatarUrl: string | null;
-    };
-    commentsCount: number;
-    likesCount: number;
-    sharesCount: number;
-    likedByMe: boolean;
-  }>;
-  pagination: {
-    page: number;
-    limit: number;
-    hasMore: boolean;
-    totalPosts: number;
-  };
-};
-
-type ProfileTimelineItem = {
-  id: string;
-  sourcePostId?: string;
-  content: string;
-  mediaUrls: string[];
-  createdAt: Date;
-  sharedAt?: Date;
-  sharedBy?: {
-    id: string;
-    handle: string | null;
-    name: string;
-    email: string;
-    avatarUrl: string | null;
-  };
-  author: {
-    id: string;
-    handle: string | null;
-    name: string;
-    email: string;
-    avatarUrl: string | null;
-  };
-  commentsCount: number;
-  likesCount: number;
-  sharesCount: number;
-  targetPostId: string;
-  sortAt: Date;
-};
+import { UserProfileFeedParams, UserProfileFeedResponse } from './type/user.apiType';
+import { ProfileTimelineItem } from './type/user.type';
+import { UserListResponseDto } from './dto/user-list.dto';
 
 @Injectable()
 export class UsersService {
@@ -168,6 +94,9 @@ export class UsersService {
         email: true,
         gender: true,
         avatarUrl: true,
+        _count: {
+          select: { followers: true, following: true },
+        },
       },
     });
 
@@ -278,6 +207,28 @@ export class UsersService {
       }
     }
 
+    let isFollowing = false;
+    if (params?.viewerId && params.viewerId !== user.id) {
+      const followRecord = await this.database.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: params.viewerId,
+            followingId: user.id,
+          },
+        },
+      });
+      if (followRecord) {
+        isFollowing = true;
+      }
+    }
+
+    const friendsCount = await this.database.friendship.count({
+      where: {
+        status: 'ACCEPTED',
+        OR: [{ senderId: user.id }, { receiverId: user.id }],
+      },
+    });
+
     return {
       user: {
         id: user.id,
@@ -286,6 +237,10 @@ export class UsersService {
         email: user.email,
         gender: user.gender,
         avatarUrl: user.avatarUrl,
+        friendsCount,
+        followersCount: user._count?.followers || 0,
+        followingCount: user._count?.following || 0,
+        isFollowing,
       },
       posts: paginatedItems.map((post) => ({
         id: post.id,

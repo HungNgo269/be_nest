@@ -136,6 +136,7 @@ export class UsersController {
       limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
     });
   }
+
   @ApiOperation({ summary: 'Create user' })
   @ApiResponse({ status: 201, description: 'User created' })
   @ApiBearerAuth()
@@ -144,6 +145,7 @@ export class UsersController {
   create(@Body(ValidationPipe) createUserDto: CreateUserDto) {
     return this.usersService.create(createUserDto);
   }
+
   @ApiOperation({ summary: 'Update user' })
   @ApiResponse({ status: 200, description: 'User updated' })
   @ApiBearerAuth()

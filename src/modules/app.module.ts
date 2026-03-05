@@ -18,6 +18,8 @@ import { UploadController } from './upload/upload.controller';
 import { MessagesModule } from './messages/messages.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { SharesModule } from './shares/shares.module';
+import { FollowsModule } from './follows/follows.module';
+import { FriendsModule } from './friends/friends.module';
 
 @Module({
   imports: [
@@ -37,6 +39,8 @@ import { SharesModule } from './shares/shares.module';
     MessagesModule,
     ConversationsModule,
     SharesModule,
+    FollowsModule,
+    FriendsModule,
   ],
   controllers: [AppController, UploadController],
   providers: [
