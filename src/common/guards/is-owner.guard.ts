@@ -6,9 +6,23 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
 import { DatabaseService } from 'src/database/database.service';
-import {  OwnershipMetadata } from '../decorators/check-ownership.decorator';
+import { OwnershipMetadata } from '../decorators/check-ownership.decorator';
 import { CHECK_OWNERSHIP_KEY } from '../constants/owner.constants';
+
+type OwnerGuardRequest = Request<
+  {
+    id?: string;
+  },
+  unknown,
+  unknown,
+  unknown
+> & {
+  user?: {
+    id?: string;
+  };
+};
 
 @Injectable()
 export class IsOwnerGuard implements CanActivate {
@@ -24,19 +38,18 @@ export class IsOwnerGuard implements CanActivate {
     );
 
     if (!metadata) {
-      return true; 
+      return true;
     }
 
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<OwnerGuardRequest>();
     const user = request.user;
     const resourceId = request.params.id;
 
-    if (!user || !user.id || !resourceId) {
-      return false; 
+    if (!user?.id || !resourceId) {
+      return false;
     }
 
     const { model, ownerField } = metadata;
-
     const entity = await this.getEntity(model, resourceId);
 
     if (!entity) {
@@ -44,24 +57,18 @@ export class IsOwnerGuard implements CanActivate {
     }
 
     const ownerFields = Array.isArray(ownerField) ? ownerField : [ownerField];
-    let isOwner = false;
 
     for (const field of ownerFields) {
       const entityOwnerId = this.resolveField(entity, field);
       if (entityOwnerId === user.id) {
-        isOwner = true;
-        break;
+        return true;
       }
     }
 
-    if (!isOwner) {
-      throw new ForbiddenException(`You can only modify your own ${model}`);
-    }
-
-    return true;
+    throw new ForbiddenException(`You can only modify your own ${model}`);
   }
 
-  private async getEntity(model: string, id: string) {
+  private async getEntity(model: string, id: string): Promise<unknown> {
     switch (model) {
       case 'post':
         return this.database.post.findUnique({ where: { id } });
@@ -79,9 +86,16 @@ export class IsOwnerGuard implements CanActivate {
     }
   }
 
-  private resolveField(entity: any, path: string): string | undefined {
-    return path.split('.').reduce((acc, part) => {
-      return acc && acc[part] !== undefined ? acc[part] : undefined;
+  private resolveField(entity: unknown, path: string): string | undefined {
+    const value = path.split('.').reduce<unknown>((acc, part) => {
+      if (!acc || typeof acc !== 'object') {
+        return undefined;
+      }
+
+      const record = acc as Record<string, unknown>;
+      return record[part];
     }, entity);
+
+    return typeof value === 'string' ? value : undefined;
   }
 }

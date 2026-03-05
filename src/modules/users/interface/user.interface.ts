@@ -1,4 +1,3 @@
-
 export type ProfileTimelineItem = {
   id: string;
   sourcePostId?: string;

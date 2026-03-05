@@ -5,35 +5,34 @@ import {
   Delete,
   Patch,
   Param,
-  UseGuards,
   Req,
 } from '@nestjs/common';
 import { FriendsService } from './friends.service';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import { FriendListResponseDto } from './dto/friend-list-response.dto';
 
 @ApiTags('Friends')
 @Controller('friends')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@Authenticated()
 export class FriendsController {
   constructor(private readonly friendsService: FriendsService) {}
 
   @ApiOperation({ summary: 'Get user friends list' })
-  @ApiResponse({ status: 200, description: 'Return user friends', type: [FriendListResponseDto] })
+  @ApiResponse({
+    status: 200,
+    description: 'Return user friends',
+    type: [FriendListResponseDto],
+  })
   @Get(':id')
   getFriends(@Req() req: RequestWithUser, @Param('id') id: string) {
     return this.friendsService.getFriends(id, req.user?.userId);
   }
 
-  @ApiOperation({ summary: 'Get pending friend requests (incoming + outgoing)' })
+  @ApiOperation({
+    summary: 'Get pending friend requests (incoming + outgoing)',
+  })
   @ApiResponse({ status: 200, description: 'Return pending friend requests' })
   @Get('requests/pending')
   getPendingRequests(@Req() req: RequestWithUser) {

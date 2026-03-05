@@ -12,12 +12,14 @@ export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  handleRequest<TUser = any>(err: any, user: any, _info: any): TUser {
-    // Don't throw on missing/invalid token — just return undefined
+  handleRequest<TUser>(
+    err: unknown,
+    user: TUser | null | false,
+  ): TUser | undefined {
+    // Don't throw on missing/invalid token; just return undefined.
     if (err || !user) {
-      return undefined as any;
+      return undefined;
     }
-    return user as TUser;
+    return user;
   }
 }

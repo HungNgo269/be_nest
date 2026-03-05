@@ -8,11 +8,8 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -20,36 +17,39 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
-import type { Request } from 'express';
-import { JwtAuthGuard } from 'src/modules/auth/guards/jwt-auth.guard';
+import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import { ConversationsService } from './conversations.service';
 import { AddParticipantsDto } from './dto/add-participants.dto';
+import {
+  ConversationDetailResponseDto,
+  ConversationListItemResponseDto,
+  ConversationParticipantReadStateResponseDto,
+  LeaveConversationResponseDto,
+} from './dto/conversation-response.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
 import { MarkConversationReadDto } from './dto/mark-conversation-read.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
-
-type AuthenticatedRequest = Request & {
-  user: {
-    id: string;
-    email: string;
-  };
-};
+import { ConversationsAuthenticatedRequest } from './interface/request.interface';
+import { NonEmptyParamPipe } from './pipes/non-empty-param.pipe';
 
 @ApiTags('Conversations')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@Authenticated()
 @SkipThrottle()
 @Controller('conversations')
 export class ConversationsController {
   constructor(private readonly conversationsService: ConversationsService) {}
 
   @ApiOperation({ summary: 'Create a new conversation' })
-  @ApiResponse({ status: 201, description: 'Conversation created' })
+  @ApiResponse({
+    status: 201,
+    description: 'Conversation created',
+    type: ConversationDetailResponseDto,
+  })
   @Post()
   create(
-    @Body(ValidationPipe) createConversationDto: CreateConversationDto,
-    @Req() req: AuthenticatedRequest,
+    @Body() createConversationDto: CreateConversationDto,
+    @Req() req: ConversationsAuthenticatedRequest,
   ) {
     return this.conversationsService.create(req.user.id, createConversationDto);
   }
@@ -70,31 +70,46 @@ export class ConversationsController {
     required: false,
     description: 'Include archived conversations',
   })
-  @ApiResponse({ status: 200, description: 'Conversations returned' })
+  @ApiResponse({
+    status: 200,
+    description: 'Conversations returned',
+    type: [ConversationListItemResponseDto],
+  })
   @Get()
   findAll(
-    @Query(ValidationPipe) query: ListConversationsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Query() query: ListConversationsQueryDto,
+    @Req() req: ConversationsAuthenticatedRequest,
   ) {
     return this.conversationsService.findAll(req.user.id, query);
   }
 
   @ApiOperation({ summary: 'Get a conversation by id' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
-  @ApiResponse({ status: 200, description: 'Conversation returned' })
+  @ApiResponse({
+    status: 200,
+    description: 'Conversation returned',
+    type: ConversationDetailResponseDto,
+  })
   @Get(':id')
-  findOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+  findOne(
+    @Param('id', NonEmptyParamPipe) id: string,
+    @Req() req: ConversationsAuthenticatedRequest,
+  ) {
     return this.conversationsService.findOne(id, req.user.id);
   }
 
   @ApiOperation({ summary: 'Update group conversation metadata' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
-  @ApiResponse({ status: 200, description: 'Conversation updated' })
+  @ApiResponse({
+    status: 200,
+    description: 'Conversation updated',
+    type: ConversationDetailResponseDto,
+  })
   @Patch(':id')
   update(
-    @Param('id') id: string,
-    @Body(ValidationPipe) updateConversationDto: UpdateConversationDto,
-    @Req() req: AuthenticatedRequest,
+    @Param('id', NonEmptyParamPipe) id: string,
+    @Body() updateConversationDto: UpdateConversationDto,
+    @Req() req: ConversationsAuthenticatedRequest,
   ) {
     return this.conversationsService.update(
       id,
@@ -105,24 +120,32 @@ export class ConversationsController {
 
   @ApiOperation({ summary: 'Mark conversation as read' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
-  @ApiResponse({ status: 200, description: 'Conversation marked as read' })
+  @ApiResponse({
+    status: 200,
+    description: 'Conversation marked as read',
+    type: ConversationParticipantReadStateResponseDto,
+  })
   @Post(':id/read')
   markRead(
-    @Param('id') id: string,
-    @Body(ValidationPipe) readDto: MarkConversationReadDto,
-    @Req() req: AuthenticatedRequest,
+    @Param('id', NonEmptyParamPipe) id: string,
+    @Body() readDto: MarkConversationReadDto,
+    @Req() req: ConversationsAuthenticatedRequest,
   ) {
     return this.conversationsService.markRead(id, req.user.id, readDto);
   }
 
   @ApiOperation({ summary: 'Add participants to a group conversation' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
-  @ApiResponse({ status: 200, description: 'Participants added' })
+  @ApiResponse({
+    status: 200,
+    description: 'Participants added',
+    type: ConversationDetailResponseDto,
+  })
   @Post(':id/participants')
   addParticipants(
-    @Param('id') id: string,
-    @Body(ValidationPipe) addParticipantsDto: AddParticipantsDto,
-    @Req() req: AuthenticatedRequest,
+    @Param('id', NonEmptyParamPipe) id: string,
+    @Body() addParticipantsDto: AddParticipantsDto,
+    @Req() req: ConversationsAuthenticatedRequest,
   ) {
     return this.conversationsService.addParticipants(
       id,
@@ -134,12 +157,16 @@ export class ConversationsController {
   @ApiOperation({ summary: 'Remove a participant from a group conversation' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
   @ApiParam({ name: 'userId', description: 'User ID to remove' })
-  @ApiResponse({ status: 200, description: 'Participant removed' })
+  @ApiResponse({
+    status: 200,
+    description: 'Participant removed',
+    type: ConversationDetailResponseDto,
+  })
   @Delete(':id/participants/:userId')
   removeParticipant(
-    @Param('id') id: string,
-    @Param('userId') targetUserId: string,
-    @Req() req: AuthenticatedRequest,
+    @Param('id', NonEmptyParamPipe) id: string,
+    @Param('userId', NonEmptyParamPipe) targetUserId: string,
+    @Req() req: ConversationsAuthenticatedRequest,
   ) {
     return this.conversationsService.removeParticipant(
       id,
@@ -150,9 +177,16 @@ export class ConversationsController {
 
   @ApiOperation({ summary: 'Leave a conversation' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
-  @ApiResponse({ status: 200, description: 'Conversation left' })
+  @ApiResponse({
+    status: 200,
+    description: 'Conversation left',
+    type: LeaveConversationResponseDto,
+  })
   @Post(':id/leave')
-  leave(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+  leave(
+    @Param('id', NonEmptyParamPipe) id: string,
+    @Req() req: ConversationsAuthenticatedRequest,
+  ) {
     return this.conversationsService.leave(id, req.user.id);
   }
 }

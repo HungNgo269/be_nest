@@ -8,24 +8,15 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiQuery,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { LikesService } from './likes.service';
 import { CreateLikeDto } from './dto/create-like.dto';
 import { UpdateLikeDto } from './dto/update-like.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
-import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
+import { Authenticated } from 'src/common/decorators/authenticated.decorator';
+import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 
 @ApiTags('Likes')
@@ -64,38 +55,32 @@ export class LikesController {
     return this.likesService.findOne(id);
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @Authenticated()
   @ApiOperation({ summary: 'Create like' })
   @ApiResponse({ status: 201, description: 'Like created' })
   @Post()
-  create(
-    @Req() req: RequestWithUser,
-    @Body(ValidationPipe) createLikeDto: CreateLikeDto,
-  ) {
+  create(@Req() req: RequestWithUser, @Body() createLikeDto: CreateLikeDto) {
     return this.likesService.create({
       ...createLikeDto,
       userId: req.user.userId,
     });
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, IsOwnerGuard)
-  @CheckOwnership('like', 'userId')
+  @Authenticated()
+  @OwnerProtected('like', 'userId')
   @ApiOperation({ summary: 'Update like' })
   @ApiResponse({ status: 200, description: 'Like updated' })
   @Patch(':id')
   update(
     @Req() req: RequestWithUser,
     @Param('id') id: string,
-    @Body(ValidationPipe) updateLikeDto: UpdateLikeDto,
+    @Body() updateLikeDto: UpdateLikeDto,
   ) {
     return this.likesService.update(id, req.user.userId, updateLikeDto);
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, IsOwnerGuard)
-  @CheckOwnership('like', 'userId')
+  @Authenticated()
+  @OwnerProtected('like', 'userId')
   @ApiOperation({ summary: 'Delete like' })
   @ApiResponse({ status: 200, description: 'Like deleted' })
   @Delete(':id')

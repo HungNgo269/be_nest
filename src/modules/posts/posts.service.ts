@@ -1,14 +1,11 @@
-import {
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { FeedPostsParams, FeedPostsResponse } from './type/post.type';
+import { FeedPostsParams, FeedPostsResponse } from './interface/post.interface';
 
 @Injectable()
 export class PostsService {
@@ -111,6 +108,7 @@ export class PostsService {
   }
 
   async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
+    void requestUserId;
     this.logger.log(`Updating post ${id}`);
 
     return this.database.post.update({
@@ -120,6 +118,7 @@ export class PostsService {
   }
 
   async delete(id: string, requestUserId: string) {
+    void requestUserId;
     this.logger.log(`Deleting post ${id}`);
 
     return this.database.post.delete({ where: { id } });

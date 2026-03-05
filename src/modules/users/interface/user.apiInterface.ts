@@ -1,4 +1,3 @@
-
 export interface UserProfileFeedParams {
   page?: number;
   limit?: number;
@@ -51,4 +50,4 @@ export interface UserProfileFeedResponse {
     hasMore: boolean;
     totalPosts: number;
   };
-};
+}

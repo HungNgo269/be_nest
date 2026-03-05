@@ -8,11 +8,8 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiOperation,
   ApiParam,
   ApiQuery,
@@ -21,13 +18,12 @@ import {
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { ListConversationMessagesQueryDto } from './dto/list-conversation-messages-query.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { MessagesService } from './messages.service';
-import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
-import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
+import { Authenticated } from 'src/common/decorators/authenticated.decorator';
+import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 
 type AuthenticatedRequest = Request & {
   user: {
@@ -37,8 +33,7 @@ type AuthenticatedRequest = Request & {
 };
 
 @ApiTags('Messages')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@Authenticated()
 @SkipThrottle()
 @Controller('Messages')
 export class MessagesController {
@@ -50,7 +45,7 @@ export class MessagesController {
   @Post('conversations/:conversationId')
   create(
     @Param('conversationId') conversationId: string,
-    @Body(ValidationPipe) createMessageDto: CreateMessageDto,
+    @Body() createMessageDto: CreateMessageDto,
     @Req() req: AuthenticatedRequest,
   ) {
     return this.MessagesService.create(
@@ -76,7 +71,7 @@ export class MessagesController {
   @Get('conversations/:conversationId')
   findConversationMessages(
     @Param('conversationId') conversationId: string,
-    @Query(ValidationPipe) query: ListConversationMessagesQueryDto,
+    @Query() query: ListConversationMessagesQueryDto,
     @Req() req: AuthenticatedRequest,
   ) {
     return this.MessagesService.findConversationMessages(
@@ -95,22 +90,20 @@ export class MessagesController {
   }
 
   @ApiOperation({ summary: 'Edit your own message' })
-  @UseGuards(IsOwnerGuard)
-  @CheckOwnership('message', 'senderId')
+  @OwnerProtected('message', 'senderId')
   @ApiParam({ name: 'id', description: 'Message ID' })
   @ApiResponse({ status: 200, description: 'Message updated' })
   @Patch(':id')
   update(
     @Param('id') id: string,
-    @Body(ValidationPipe) updateMessageDto: UpdateMessageDto,
+    @Body() updateMessageDto: UpdateMessageDto,
     @Req() req: AuthenticatedRequest,
   ) {
     return this.MessagesService.update(id, req.user.id, updateMessageDto);
   }
 
   @ApiOperation({ summary: 'Delete your own message (soft delete)' })
-  @UseGuards(IsOwnerGuard)
-  @CheckOwnership('message', 'senderId')
+  @OwnerProtected('message', 'senderId')
   @ApiParam({ name: 'id', description: 'Message ID' })
   @ApiResponse({ status: 200, description: 'Message deleted' })
   @Delete(':id')

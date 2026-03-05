@@ -5,9 +5,11 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Gender, User } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { UserProfileFeedParams, UserProfileFeedResponse } from './interface/user.apiInterface';
+import {
+  UserProfileFeedParams,
+  UserProfileFeedResponse,
+} from './interface/user.apiInterface';
 import { ProfileTimelineItem } from './interface/user.interface';
-import { UserListResponseDto } from './dto/user-list.dto';
 
 @Injectable()
 export class UsersService {
@@ -222,7 +224,11 @@ export class UsersService {
       }
     }
 
-    let friendshipStatus: 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'ACCEPTED' = 'NONE';
+    let friendshipStatus:
+      | 'NONE'
+      | 'PENDING_SENT'
+      | 'PENDING_RECEIVED'
+      | 'ACCEPTED' = 'NONE';
     if (params?.viewerId && params.viewerId !== user.id) {
       const friendship = await this.database.friendship.findFirst({
         where: {

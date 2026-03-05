@@ -12,9 +12,14 @@ import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
 import { MarkConversationReadDto } from './dto/mark-conversation-read.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
-
-const DEFAULT_PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 100;
+import {
+  DEFAULT_CONVERSATION_PAGE_SIZE,
+  MAX_CONVERSATION_PAGE_SIZE,
+} from './constants/conversation.constants';
+import {
+  hasExactParticipantSet,
+  normalizeParticipantIds,
+} from './helpers/participant-ids.helper';
 
 @Injectable()
 export class ConversationsService {
@@ -27,7 +32,7 @@ export class ConversationsService {
   }
 
   async create(userId: string, createConversationDto: CreateConversationDto) {
-    const participantIds = this.normalizeParticipantIds(
+    const participantIds = normalizeParticipantIds(
       createConversationDto.participantIds,
       userId,
     );
@@ -99,8 +104,8 @@ export class ConversationsService {
   async findAll(userId: string, query: ListConversationsQueryDto) {
     const take =
       query.limit === undefined
-        ? DEFAULT_PAGE_SIZE
-        : Math.min(MAX_PAGE_SIZE, Math.max(1, query.limit));
+        ? DEFAULT_CONVERSATION_PAGE_SIZE
+        : Math.min(MAX_CONVERSATION_PAGE_SIZE, Math.max(1, query.limit));
 
     return this.database.conversation.findMany({
       where: {
@@ -259,7 +264,7 @@ export class ConversationsService {
       );
     }
 
-    const participantIds = this.normalizeParticipantIds(
+    const participantIds = normalizeParticipantIds(
       addParticipantsDto.participantIds,
     );
     if (participantIds.length === 0) {
@@ -378,23 +383,6 @@ export class ConversationsService {
     return { success: true };
   }
 
-  private normalizeParticipantIds(
-    participantIds: string[] | undefined,
-    excludeUserId?: string,
-  ) {
-    if (!participantIds) {
-      return [];
-    }
-
-    const normalized = participantIds
-      .map((id) => id.trim())
-      .filter((id) => id.length > 0);
-
-    const unique = Array.from(new Set(normalized));
-
-    return excludeUserId ? unique.filter((id) => id !== excludeUserId) : unique;
-  }
-
   private async assertUsersExist(userIds: string[]) {
     if (userIds.length === 0) {
       return;
@@ -429,14 +417,10 @@ export class ConversationsService {
 
     return (
       candidates.find((candidate) => {
-        if (candidate.participants.length !== userIds.length) {
-          return false;
-        }
-
         const ids = candidate.participants.map(
           (participant) => participant.userId,
         );
-        return userIds.every((id) => ids.includes(id));
+        return hasExactParticipantSet(ids, userIds);
       }) ?? null
     );
   }

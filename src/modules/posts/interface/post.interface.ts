@@ -1,9 +1,9 @@
-export type FeedPostsParams = {
+export interface FeedPostsParams {
   page?: number;
   limit?: number;
-};
+}
 
-export type FeedPostsResponse = {
+export interface FeedPostsResponse {
   posts: Array<{
     id: string;
     content: string;
@@ -28,4 +28,4 @@ export type FeedPostsResponse = {
     hasMore: boolean;
     totalPosts: number;
   };
-};
+}

@@ -3,7 +3,7 @@ import { DatabaseService } from '../../database/database.service';
 import { SnowflakeService } from '../../common/snowflake/snowflake.service';
 import { MyLoggerService } from '../../my-logger/my-logger.service';
 import { UserListResponseDto } from '../users/dto/user-list.dto';
-import type { FollowActionResponse } from './type/follow.type';
+import type { FollowActionResponse } from './interface/follow.interface';
 
 @Injectable()
 export class FollowsService {
@@ -13,7 +13,10 @@ export class FollowsService {
     private readonly logger: MyLoggerService,
   ) {}
 
-  async followUser(followerId: string, followingId: string): Promise<FollowActionResponse> {
+  async followUser(
+    followerId: string,
+    followingId: string,
+  ): Promise<FollowActionResponse> {
     this.logger.log(`User ${followerId} is following User ${followingId}`);
 
     if (followerId === followingId) {
@@ -59,7 +62,10 @@ export class FollowsService {
     return { success: true, message: 'Followed successfully' };
   }
 
-  async unfollowUser(followerId: string, followingId: string): Promise<FollowActionResponse> {
+  async unfollowUser(
+    followerId: string,
+    followingId: string,
+  ): Promise<FollowActionResponse> {
     this.logger.log(`User ${followerId} is unfollowing User ${followingId}`);
 
     const existingFollow = await this.database.follow.findUnique({
@@ -82,7 +88,10 @@ export class FollowsService {
     return { success: true, message: 'Unfollowed successfully' };
   }
 
-  async getFollowers(userId: string, viewerId?: string): Promise<UserListResponseDto[]> {
+  async getFollowers(
+    userId: string,
+    viewerId?: string,
+  ): Promise<UserListResponseDto[]> {
     const follows = await this.database.follow.findMany({
       where: { followingId: userId },
       include: {
@@ -118,7 +127,10 @@ export class FollowsService {
     }));
   }
 
-  async getFollowing(userId: string, viewerId?: string): Promise<UserListResponseDto[]> {
+  async getFollowing(
+    userId: string,
+    viewerId?: string,
+  ): Promise<UserListResponseDto[]> {
     const follows = await this.database.follow.findMany({
       where: { followerId: userId },
       include: {

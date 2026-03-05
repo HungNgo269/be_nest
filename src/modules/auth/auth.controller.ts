@@ -88,8 +88,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = req.user;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const refreshToken = req.cookies?.['refreshToken'];
+    const rawRefreshToken: unknown = req.cookies?.['refreshToken'];
+    const refreshToken =
+      typeof rawRefreshToken === 'string' ? rawRefreshToken : undefined;
 
     if (refreshToken) {
       const tokenId = await this.authService.findRefreshTokenId(

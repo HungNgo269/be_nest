@@ -7,12 +7,12 @@ import { DatabaseService } from '../../database/database.service';
 import { SnowflakeService } from '../../common/snowflake/snowflake.service';
 import { MyLoggerService } from '../../my-logger/my-logger.service';
 import { UserListResponseDto } from '../users/dto/user-list.dto';
-import type {
+import {
   FriendshipStatus,
   FriendRequestUser,
   FriendActionResponse,
   FriendshipStatusResponse,
-} from './type/friend.type';
+} from './interface/friend.interface';
 
 @Injectable()
 export class FriendsService {
@@ -102,7 +102,9 @@ export class FriendsService {
     this.logger.log(`User ${senderId} sending friend request to ${receiverId}`);
 
     if (senderId === receiverId) {
-      throw new BadRequestException('You cannot send a friend request to yourself');
+      throw new BadRequestException(
+        'You cannot send a friend request to yourself',
+      );
     }
 
     const existing = await this.database.friendship.findFirst({

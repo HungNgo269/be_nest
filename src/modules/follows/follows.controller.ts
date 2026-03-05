@@ -1,7 +1,7 @@
-import { Controller, Get, Post, Delete, Param, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Req } from '@nestjs/common';
 import { FollowsService } from './follows.service';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import { FollowListResponseDto } from './dto/follow-list-response.dto';
 
@@ -11,18 +11,24 @@ export class FollowsController {
   constructor(private readonly followsService: FollowsService) {}
 
   @ApiOperation({ summary: 'Get user followers' })
-  @ApiResponse({ status: 200, description: 'Return user followers', type: [FollowListResponseDto] })
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @ApiResponse({
+    status: 200,
+    description: 'Return user followers',
+    type: [FollowListResponseDto],
+  })
+  @Authenticated()
   @Get(':id/followers')
   getFollowers(@Req() req: RequestWithUser, @Param('id') id: string) {
     return this.followsService.getFollowers(id, req.user?.userId);
   }
 
   @ApiOperation({ summary: 'Get user following' })
-  @ApiResponse({ status: 200, description: 'Return user following', type: [FollowListResponseDto] })
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @ApiResponse({
+    status: 200,
+    description: 'Return user following',
+    type: [FollowListResponseDto],
+  })
+  @Authenticated()
   @Get(':id/following')
   getFollowing(@Req() req: RequestWithUser, @Param('id') id: string) {
     return this.followsService.getFollowing(id, req.user?.userId);
@@ -30,8 +36,7 @@ export class FollowsController {
 
   @ApiOperation({ summary: 'Follow a user' })
   @ApiResponse({ status: 200, description: 'Followed user successfully' })
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @Authenticated()
   @Post(':id')
   followUser(@Req() req: RequestWithUser, @Param('id') id: string) {
     return this.followsService.followUser(req.user.userId, id);
@@ -39,8 +44,7 @@ export class FollowsController {
 
   @ApiOperation({ summary: 'Unfollow a user' })
   @ApiResponse({ status: 200, description: 'Unfollowed user successfully' })
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @Authenticated()
   @Delete(':id')
   unfollowUser(@Req() req: RequestWithUser, @Param('id') id: string) {
     return this.followsService.unfollowUser(req.user.userId, id);

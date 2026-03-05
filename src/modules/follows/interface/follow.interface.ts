@@ -1,4 +1,4 @@
-export type FollowActionResponse = {
+export interface FollowActionResponse {
   success: boolean;
   message: string;
-};
+}

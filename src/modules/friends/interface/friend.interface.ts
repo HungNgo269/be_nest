@@ -4,21 +4,20 @@ export type FriendshipStatus =
   | 'PENDING_RECEIVED'
   | 'ACCEPTED';
 
-export type FriendRequestUser = {
+export interface FriendRequestUser {
   id: string;
   name: string;
   handle: string | null;
   avatarUrl: string | null;
-  /** "incoming" = they sent to me, "outgoing" = I sent to them */
   direction: 'incoming' | 'outgoing';
   requestId: string;
-};
+}
 
-export type FriendshipStatusResponse = {
+export interface FriendshipStatusResponse {
   status: FriendshipStatus;
-};
+}
 
-export type FriendActionResponse = {
+export interface FriendActionResponse {
   success: boolean;
   message: string;
-};
+}

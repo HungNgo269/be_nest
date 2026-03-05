@@ -5,7 +5,15 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { v4 as uuidv4 } from 'uuid';
+import {
+  STORAGE_PREFIX,
+  STORAGE_URL_EXPIRES_IN_SECONDS,
+} from './constants/storage.constants';
+import { buildStorageFileKey } from './helpers/storage-key.helper';
+import type {
+  CreateUploadUrlResult,
+  PrivateViewUrlResult,
+} from './interface/storage.interface';
 
 @Injectable()
 export class StorageService {
@@ -22,15 +30,17 @@ export class StorageService {
     });
   }
 
-  async createPublicUploadUrl(contentType: string) {
-    const fileKey = `public/${uuidv4()}`;
+  async createPublicUploadUrl(
+    contentType: string,
+  ): Promise<CreateUploadUrlResult> {
+    const fileKey = buildStorageFileKey(STORAGE_PREFIX.public);
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_PUBLIC,
       Key: fileKey,
       ContentType: contentType,
     });
     const uploadUrl = await getSignedUrl(this.s3Client, command, {
-      expiresIn: 300,
+      expiresIn: STORAGE_URL_EXPIRES_IN_SECONDS.upload,
     });
 
     const publicUrl = `${process.env.R2_PUBLIC_DOMAIN}/${fileKey}`;
@@ -38,8 +48,10 @@ export class StorageService {
     return { uploadUrl, publicUrl, fileKey };
   }
 
-  async createPrivateUploadUrl(contentType: string) {
-    const fileKey = `private/${uuidv4()}`;
+  async createPrivateUploadUrl(
+    contentType: string,
+  ): Promise<CreateUploadUrlResult> {
+    const fileKey = buildStorageFileKey(STORAGE_PREFIX.private);
 
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_PRIVATE,
@@ -48,18 +60,22 @@ export class StorageService {
     });
 
     const uploadUrl = await getSignedUrl(this.s3Client, command, {
-      expiresIn: 300,
+      expiresIn: STORAGE_URL_EXPIRES_IN_SECONDS.upload,
     });
 
     return { uploadUrl, fileKey };
   }
 
-  async getPrivateViewUrl(fileKey: string) {
+  async getPrivateViewUrl(
+    fileKey: string,
+  ): Promise<PrivateViewUrlResult['url']> {
     const command = new GetObjectCommand({
       Bucket: process.env.R2_BUCKET_PRIVATE,
       Key: fileKey,
     });
 
-    return await getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
+    return await getSignedUrl(this.s3Client, command, {
+      expiresIn: STORAGE_URL_EXPIRES_IN_SECONDS.privateView,
+    });
   }
 }

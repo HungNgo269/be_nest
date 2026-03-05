@@ -9,24 +9,16 @@ import {
   Query,
   Req,
   UseGuards,
-  ValidationPipe,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiQuery,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
-import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
-import { CheckOwnership } from 'src/common/decorators/check-ownership.decorator';
+import { Authenticated } from 'src/common/decorators/authenticated.decorator';
+import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import type { Request } from 'express';
 
@@ -99,38 +91,32 @@ export class PostsController {
     return this.postsService.findOne(id);
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @Authenticated()
   @ApiOperation({ summary: 'Create post' })
   @ApiResponse({ status: 201, description: 'Post created' })
   @Post()
-  create(
-    @Req() req: RequestWithUser,
-    @Body(ValidationPipe) createPostDto: CreatePostDto,
-  ) {
+  create(@Req() req: RequestWithUser, @Body() createPostDto: CreatePostDto) {
     return this.postsService.create({
       ...createPostDto,
       authorId: req.user.userId,
     });
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, IsOwnerGuard)
-  @CheckOwnership('post', 'authorId')
+  @Authenticated()
+  @OwnerProtected('post', 'authorId')
   @ApiOperation({ summary: 'Update post' })
   @ApiResponse({ status: 200, description: 'Post updated' })
   @Patch(':id')
   update(
     @Req() req: RequestWithUser,
     @Param('id') id: string,
-    @Body(ValidationPipe) updatePostDto: UpdatePostDto,
+    @Body() updatePostDto: UpdatePostDto,
   ) {
     return this.postsService.update(id, req.user.userId, updatePostDto);
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, IsOwnerGuard)
-  @CheckOwnership('post', 'authorId')
+  @Authenticated()
+  @OwnerProtected('post', 'authorId')
   @ApiOperation({ summary: 'Delete post' })
   @ApiResponse({ status: 200, description: 'Post deleted' })
   @Delete(':id')

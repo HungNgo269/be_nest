@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UploadController } from './upload.controller';
-import { StorageService } from '../storage/storage.service';
+import { StorageController } from './storage.controller';
+import { StorageService } from './storage.service';
 
-describe('UploadController', () => {
-  let controller: UploadController;
+describe('StorageController', () => {
+  let controller: StorageController;
   const storageServiceMock = {
     createPublicUploadUrl: jest.fn(),
     createPrivateUploadUrl: jest.fn(),
@@ -12,11 +12,11 @@ describe('UploadController', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [UploadController],
+      controllers: [StorageController],
       providers: [{ provide: StorageService, useValue: storageServiceMock }],
     }).compile();
 
-    controller = module.get<UploadController>(UploadController);
+    controller = module.get<StorageController>(StorageController);
   });
 
   it('should be defined', () => {
