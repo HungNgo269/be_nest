@@ -6,12 +6,19 @@ import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { FeedPostsParams, FeedPostsResponse } from './interface/post.interface';
+import { StorageService } from '../storage/storage.service';
+
+type UploadImageInput = {
+  buffer: Buffer;
+  mimetype: string;
+};
 
 @Injectable()
 export class PostsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
+    private readonly storageService: StorageService,
     private readonly logger: MyLoggerService,
   ) {
     this.logger.setContext(PostsService.name);
@@ -26,6 +33,25 @@ export class PostsService {
         id: id,
         ...postDto,
       },
+    });
+  }
+
+  async createWithPublicImages(
+    authorId: string,
+    content: string,
+    files: UploadImageInput[],
+  ): Promise<Post> {
+    const mediaUrls =
+      files.length > 0
+        ? await Promise.all(
+            files.map((file) => this.storageService.uploadPublicFile(file)),
+          )
+        : [];
+
+    return this.create({
+      authorId,
+      content,
+      mediaUrls,
     });
   }
 

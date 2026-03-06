@@ -4,6 +4,7 @@ import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { PostsService } from './posts.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { StorageService } from '../storage/storage.service';
 
 describe('PostsService', () => {
   let service: PostsService;
@@ -24,6 +25,9 @@ describe('PostsService', () => {
     log: jest.fn(),
     warn: jest.fn(),
   };
+  const storageMock = {
+    uploadPublicFile: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -37,6 +41,10 @@ describe('PostsService', () => {
         {
           provide: SnowflakeService,
           useValue: { generate: () => BigInt(1) },
+        },
+        {
+          provide: StorageService,
+          useValue: storageMock,
         },
         {
           provide: MyLoggerService,
@@ -81,6 +89,48 @@ describe('PostsService', () => {
     await expect(service.delete('p1', 'u1')).resolves.toEqual({ id: 'p1' });
     expect(databaseMock.post.delete).toHaveBeenCalledWith({
       where: { id: 'p1' },
+    });
+  });
+
+  it('uploads images to public bucket and creates post with media URLs', async () => {
+    storageMock.uploadPublicFile
+      .mockResolvedValueOnce('https://cdn.example.com/public/img-1')
+      .mockResolvedValueOnce('https://cdn.example.com/public/img-2');
+    databaseMock.post.create.mockResolvedValueOnce({
+      id: '1',
+      authorId: 'u1',
+      content: 'hello',
+      mediaUrls: [
+        'https://cdn.example.com/public/img-1',
+        'https://cdn.example.com/public/img-2',
+      ],
+    });
+
+    const result = await service.createWithPublicImages('u1', 'hello', [
+      { buffer: Buffer.from('x'), mimetype: 'image/png' },
+      { buffer: Buffer.from('y'), mimetype: 'image/png' },
+    ]);
+
+    expect(storageMock.uploadPublicFile).toHaveBeenCalledTimes(2);
+    expect(databaseMock.post.create).toHaveBeenCalledWith({
+      data: {
+        id: '1',
+        authorId: 'u1',
+        content: 'hello',
+        mediaUrls: [
+          'https://cdn.example.com/public/img-1',
+          'https://cdn.example.com/public/img-2',
+        ],
+      },
+    });
+    expect(result).toEqual({
+      id: '1',
+      authorId: 'u1',
+      content: 'hello',
+      mediaUrls: [
+        'https://cdn.example.com/public/img-1',
+        'https://cdn.example.com/public/img-2',
+      ],
     });
   });
 });

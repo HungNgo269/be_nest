@@ -15,6 +15,11 @@ import type {
   PrivateViewUrlResult,
 } from './interface/storage.interface';
 
+type UploadFileInput = {
+  buffer: Buffer;
+  mimetype: string;
+};
+
 @Injectable()
 export class StorageService {
   private s3Client: S3Client;
@@ -46,6 +51,21 @@ export class StorageService {
     const publicUrl = `${process.env.R2_PUBLIC_DOMAIN}/${fileKey}`;
 
     return { uploadUrl, publicUrl, fileKey };
+  }
+
+  async uploadPublicFile(file: UploadFileInput): Promise<string> {
+    const fileKey = buildStorageFileKey(STORAGE_PREFIX.public);
+
+    const command = new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET_PUBLIC,
+      Key: fileKey,
+      Body: file.buffer,
+      ContentType: file.mimetype,
+    });
+
+    await this.s3Client.send(command);
+
+    return `${process.env.R2_PUBLIC_DOMAIN}/${fileKey}`;
   }
 
   async createPrivateUploadUrl(

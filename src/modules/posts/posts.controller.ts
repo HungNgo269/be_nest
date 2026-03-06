@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UploadedFiles,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { PostsService } from './posts.service';
@@ -21,8 +22,14 @@ import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import type { Request } from 'express';
+import { CreatePostWithImagesDto } from './dto/create-post-with-images.dto';
+import { ApiCreatePostWithImages } from './decorations/api-create-post-with-images.decorator';
 
 type MaybeAuthRequest = Request & { user?: { userId: string } };
+type UploadedImageFile = {
+  buffer: Buffer;
+  mimetype: string;
+};
 
 @ApiTags('Posts')
 @SkipThrottle()
@@ -100,6 +107,23 @@ export class PostsController {
       ...createPostDto,
       authorId: req.user.userId,
     });
+  }
+
+  @Authenticated()
+  @ApiOperation({ summary: 'Create post with uploaded images (public bucket)' })
+  @ApiCreatePostWithImages()
+  @ApiResponse({ status: 201, description: 'Post with images created' })
+  @Post('with-images')
+  createWithImages(
+    @Req() req: RequestWithUser,
+    @Body() body: CreatePostWithImagesDto,
+    @UploadedFiles() images: UploadedImageFile[],
+  ) {
+    return this.postsService.createWithPublicImages(
+      req.user.userId,
+      body.content,
+      images ?? [],
+    );
   }
 
   @Authenticated()
