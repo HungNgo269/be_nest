@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
-import { CreateLikeDto } from './dto/create-like.dto';
 import { UpdateLikeDto } from './dto/update-like.dto';
 import { Like } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import type { CreateLikeInput } from './interface/like.interface';
 
 @Injectable()
 export class LikesService {
@@ -16,7 +16,7 @@ export class LikesService {
     this.logger.setContext(LikesService.name);
   }
 
-  async create(likeDto: CreateLikeDto): Promise<Like> {
+  async create(likeDto: CreateLikeInput): Promise<Like> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating like ${id}`);
 

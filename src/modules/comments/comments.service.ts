@@ -5,10 +5,10 @@ import {
 } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
-import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
 import { Comment } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import type { CreateCommentInput } from './interface/comment.interface';
 
 @Injectable()
 export class CommentsService {
@@ -20,7 +20,7 @@ export class CommentsService {
     this.logger.setContext(CommentsService.name);
   }
 
-  async create(commentDto: CreateCommentDto): Promise<Comment> {
+  async create(commentDto: CreateCommentInput): Promise<Comment> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating comment ${id}`);
 

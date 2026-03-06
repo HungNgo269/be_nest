@@ -1,17 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
-import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { Post } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { FeedPostsParams, FeedPostsResponse } from './interface/post.interface';
+import {
+  CreatePostInput,
+  FeedPostsParams,
+  FeedPostsResponse,
+  UploadImageInput,
+} from './interface/post.interface';
 import { StorageService } from '../storage/storage.service';
-
-type UploadImageInput = {
-  buffer: Buffer;
-  mimetype: string;
-};
 
 @Injectable()
 export class PostsService {
@@ -24,7 +23,7 @@ export class PostsService {
     this.logger.setContext(PostsService.name);
   }
 
-  async create(postDto: CreatePostDto): Promise<Post> {
+  async create(postDto: CreatePostInput): Promise<Post> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating post ${id}`);
 

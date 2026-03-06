@@ -19,12 +19,4 @@ export class CreatePostDto {
     required: false,
   })
   mediaUrls?: string[];
-
-  @IsString()
-  @IsNotEmpty()
-  @ApiProperty({
-    example: 'author-id-uuid',
-    description: 'The ID of the author',
-  })
-  authorId: string;
 }

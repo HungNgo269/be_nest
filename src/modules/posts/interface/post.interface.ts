@@ -3,6 +3,17 @@ export interface FeedPostsParams {
   limit?: number;
 }
 
+export interface UploadImageInput {
+  buffer: Buffer;
+  mimetype: string;
+}
+
+export interface CreatePostInput {
+  authorId: string;
+  content: string;
+  mediaUrls?: string[];
+}
+
 export interface FeedPostsResponse {
   posts: Array<{
     id: string;

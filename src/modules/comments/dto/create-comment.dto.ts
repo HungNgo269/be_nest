@@ -16,11 +16,6 @@ export class CreateCommentDto {
   postId: string;
 
   @IsString()
-  @IsNotEmpty()
-  @ApiProperty({ example: 'author-id-uuid', description: 'ID of the author' })
-  authorId: string;
-
-  @IsString()
   @IsOptional()
   @ApiProperty({
     example: 'parent-comment-id',
