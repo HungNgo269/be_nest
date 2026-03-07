@@ -1,2 +1,2 @@
-export const MAX_POST_IMAGE_FILES = 10;
-export const MAX_POST_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_POST_MEDIA_FILES = 10;
+export const MAX_POST_MEDIA_SIZE_BYTES = 50 * 1024 * 1024;

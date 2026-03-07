@@ -11,6 +11,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import * as argon2 from 'argon2';
 import { JwtService } from '@nestjs/jwt';
+import { buildUniqueHandle } from './helpers/handle.helper';
 
 @Injectable()
 export class AuthService {
@@ -37,18 +38,11 @@ export class AuthService {
 
     const id = this.snowflake.generate().toString();
 
-    let baseHandle = (rest.name || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '.')
-      .replace(/^\.+|\.+$/g, '');
-    if (!baseHandle) baseHandle = email.split('@')[0] || 'user';
-
-    let handle = baseHandle;
-    let suffix = 1;
-    while (await this.database.user.findUnique({ where: { handle } })) {
-      handle = `${baseHandle}.${suffix}`;
-      suffix++;
-    }
+    const handle = await buildUniqueHandle(email, async (candidate) =>
+      Boolean(
+        await this.database.user.findUnique({ where: { handle: candidate } }),
+      ),
+    );
 
     return this.database.user.create({
       data: {

@@ -30,7 +30,7 @@ import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
 import { MarkConversationReadDto } from './dto/mark-conversation-read.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
-import { ConversationsAuthenticatedRequest } from './interface/request.interface';
+import type { ConversationsAuthenticatedRequest } from './interface/request.interface';
 import { NonEmptyParamPipe } from './pipes/non-empty-param.pipe';
 
 @ApiTags('Conversations')

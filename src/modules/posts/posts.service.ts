@@ -35,7 +35,7 @@ export class PostsService {
     });
   }
 
-  async createWithPublicImages(
+  async createWithPublicMedia(
     authorId: string,
     content: string,
     files: UploadImageInput[],

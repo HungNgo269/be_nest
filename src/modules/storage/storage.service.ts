@@ -38,7 +38,7 @@ export class StorageService {
   async createPublicUploadUrl(
     contentType: string,
   ): Promise<CreateUploadUrlResult> {
-    const fileKey = buildStorageFileKey(STORAGE_PREFIX.public);
+    const fileKey = buildStorageFileKey(STORAGE_PREFIX.public, contentType);
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_PUBLIC,
       Key: fileKey,
@@ -54,7 +54,7 @@ export class StorageService {
   }
 
   async uploadPublicFile(file: UploadFileInput): Promise<string> {
-    const fileKey = buildStorageFileKey(STORAGE_PREFIX.public);
+    const fileKey = buildStorageFileKey(STORAGE_PREFIX.public, file.mimetype);
 
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_PUBLIC,
@@ -71,7 +71,7 @@ export class StorageService {
   async createPrivateUploadUrl(
     contentType: string,
   ): Promise<CreateUploadUrlResult> {
-    const fileKey = buildStorageFileKey(STORAGE_PREFIX.private);
+    const fileKey = buildStorageFileKey(STORAGE_PREFIX.private, contentType);
 
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_PRIVATE,

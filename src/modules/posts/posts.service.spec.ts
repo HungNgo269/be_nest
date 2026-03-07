@@ -106,7 +106,7 @@ describe('PostsService', () => {
       ],
     });
 
-    const result = await service.createWithPublicImages('u1', 'hello', [
+    const result = await service.createWithPublicMedia('u1', 'hello', [
       { buffer: Buffer.from('x'), mimetype: 'image/png' },
       { buffer: Buffer.from('y'), mimetype: 'image/png' },
     ]);

@@ -91,4 +91,59 @@ describe('AuthService', () => {
       service.refreshTokens('u1', 'invalid-rt'),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  it('creates handle from email login name with lowercase and no accents', async () => {
+    databaseMock.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
+    (argon2.hash as jest.Mock).mockResolvedValueOnce('hashed-pass');
+    databaseMock.user.create.mockResolvedValueOnce({
+      id: '1',
+      email: 'Nguyễn.Văn@example.com',
+      handle: 'nguyenvan',
+    });
+
+    await service.register({
+      name: 'Any Name',
+      email: 'Nguyễn.Văn@example.com',
+      gender: 'MALE',
+      password: 'password123',
+    });
+
+    expect(databaseMock.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          handle: 'nguyenvan',
+        }),
+      }),
+    );
+  });
+
+  it('adds numeric suffix when generated handle already exists', async () => {
+    databaseMock.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'u-existing', handle: 'john' })
+      .mockResolvedValueOnce(null);
+    (argon2.hash as jest.Mock).mockResolvedValueOnce('hashed-pass');
+    databaseMock.user.create.mockResolvedValueOnce({
+      id: '1',
+      email: 'john@example.com',
+      handle: 'john1',
+    });
+
+    await service.register({
+      name: 'John Name',
+      email: 'john@example.com',
+      gender: 'MALE',
+      password: 'password123',
+    });
+
+    expect(databaseMock.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          handle: 'john1',
+        }),
+      }),
+    );
+  });
 });

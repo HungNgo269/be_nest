@@ -1,14 +1,21 @@
-import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsArray,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreatePostDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
+  @MaxLength(240)
   @ApiProperty({
     example: 'This is a post content',
     description: 'The content of the post',
+    required: false,
   })
-  content: string;
+  content?: string;
 
   @IsArray()
   @IsString({ each: true })

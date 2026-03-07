@@ -35,6 +35,7 @@ async function clearData() {
   await prisma.conversationParticipant.deleteMany();
   await prisma.conversation.deleteMany();
   await prisma.notification.deleteMany();
+  await prisma.follow.deleteMany();
   await prisma.like.deleteMany();
   await prisma.comment.deleteMany();
   await prisma.friendship.deleteMany();
@@ -191,6 +192,34 @@ async function seedFriendships(userIds: string[]) {
   return friendships;
 }
 
+async function seedFollows(userIds: string[]) {
+  const follows = await Promise.all([
+    prisma.follow.create({
+      data: {
+        id: generateId(),
+        followerId: userIds[1],
+        followingId: userIds[0],
+      },
+    }),
+    prisma.follow.create({
+      data: {
+        id: generateId(),
+        followerId: userIds[2],
+        followingId: userIds[0],
+      },
+    }),
+    prisma.follow.create({
+      data: {
+        id: generateId(),
+        followerId: userIds[0],
+        followingId: userIds[4],
+      },
+    }),
+  ]);
+
+  return follows;
+}
+
 async function seedPosts(userIds: string[]) {
   const postSeeds = [
     {
@@ -341,6 +370,7 @@ async function seedNotifications(
   posts: Array<{ id: string }>,
   comments: Array<{ id: string }>,
   friendships: Array<{ id: string }>,
+  follows: Array<{ id: string }>,
 ) {
   const notifications = await Promise.all([
     prisma.notification.create({
@@ -385,6 +415,17 @@ async function seedNotifications(
         referenceId: friendships[0].id,
         message: 'An accepted your friend request',
         isRead: true,
+      },
+    }),
+    prisma.notification.create({
+      data: {
+        id: generateId(),
+        userId: userIds[0],
+        type: NotificationType.NEW_FOLLOWER,
+        actorId: userIds[1],
+        referenceId: follows[0].id,
+        message: 'Binh started following you',
+        isRead: false,
       },
     }),
   ]);
@@ -562,6 +603,7 @@ async function main() {
   const userIds = users.map((u) => u.id);
   const refreshTokens = await seedRefreshTokens(userIds);
   const friendships = await seedFriendships(userIds);
+  const follows = await seedFollows(userIds);
   const posts = await seedPosts(userIds);
   const comments = await seedComments(posts, userIds);
   const likes = await seedLikes(posts, userIds);
@@ -570,6 +612,7 @@ async function main() {
     posts,
     comments,
     friendships,
+    follows,
   );
   const messaging = await seedMessaging(userIds);
 
@@ -578,6 +621,7 @@ async function main() {
   console.log(`- Users: ${users.length}`);
   console.log(`- RefreshTokens: ${refreshTokens.length}`);
   console.log(`- Friendships: ${friendships.length}`);
+  console.log(`- Follows: ${follows.length}`);
   console.log(`- Posts: ${posts.length}`);
   console.log(`- Comments: ${comments.length}`);
   console.log(`- Likes: ${likes.length}`);

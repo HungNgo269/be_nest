@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { UpdateLikeDto } from './dto/update-like.dto';
-import { Like } from '@prisma/client';
+import { Like, Prisma } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import type { CreateLikeInput } from './interface/like.interface';
 
@@ -17,23 +17,55 @@ export class LikesService {
   }
 
   async create(likeDto: CreateLikeInput): Promise<Like> {
+    const existingLike = await this.database.like.findUnique({
+      where: {
+        userId_postId: {
+          userId: likeDto.userId,
+          postId: likeDto.postId,
+        },
+      },
+    });
+    if (existingLike) {
+      return existingLike;
+    }
+
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating like ${id}`);
 
-    const [like] = await this.database.$transaction([
-      this.database.like.create({
-        data: {
-          id: id,
-          ...likeDto,
-        },
-      }),
-      this.database.post.update({
-        where: { id: likeDto.postId },
-        data: { likesCount: { increment: 1 } },
-      }),
-    ]);
+    try {
+      const [like] = await this.database.$transaction([
+        this.database.like.create({
+          data: {
+            id: id,
+            ...likeDto,
+          },
+        }),
+        this.database.post.update({
+          where: { id: likeDto.postId },
+          data: { likesCount: { increment: 1 } },
+        }),
+      ]);
 
-    return like;
+      return like;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const like = await this.database.like.findUnique({
+          where: {
+            userId_postId: {
+              userId: likeDto.userId,
+              postId: likeDto.postId,
+            },
+          },
+        });
+        if (like) {
+          return like;
+        }
+      }
+      throw error;
+    }
   }
 
   findAll(postId?: string, userId?: string) {
@@ -111,5 +143,29 @@ export class LikesService {
     ]);
 
     return like;
+  }
+
+  async deleteByPostAndUser(postId: string, userId: string) {
+    this.logger.log(`Deleting like by post ${postId} for user ${userId}`);
+    const existingLikes = await this.database.like.findMany({
+      where: { postId, userId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (existingLikes.length === 0) {
+      return null;
+    }
+
+    await this.database.$transaction([
+      this.database.like.deleteMany({
+        where: { postId, userId },
+      }),
+      this.database.post.update({
+        where: { id: postId },
+        data: { likesCount: { decrement: existingLikes.length } },
+      }),
+    ]);
+
+    return existingLikes[0];
   }
 }

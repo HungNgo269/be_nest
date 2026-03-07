@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -9,6 +10,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
   UploadedFiles,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
@@ -22,8 +24,11 @@ import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import type { Request } from 'express';
-import { CreatePostWithImagesDto } from './dto/create-post-with-images.dto';
-import { ApiCreatePostWithImages } from './decorations/api-create-post-with-images.decorator';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import {
+  MAX_POST_MEDIA_FILES,
+  MAX_POST_MEDIA_SIZE_BYTES,
+} from './constants/posts-upload.constants';
 
 type MaybeAuthRequest = Request & { user?: { userId: string } };
 type UploadedImageFile = {
@@ -99,30 +104,43 @@ export class PostsController {
   }
 
   @Authenticated()
-  @ApiOperation({ summary: 'Create post' })
+  @ApiOperation({ summary: 'Create post with text or media (image/video)' })
   @ApiResponse({ status: 201, description: 'Post created' })
   @Post()
-  create(@Req() req: RequestWithUser, @Body() createPostDto: CreatePostDto) {
-    return this.postsService.create({
-      ...createPostDto,
-      authorId: req.user.userId,
-    });
-  }
-
-  @Authenticated()
-  @ApiOperation({ summary: 'Create post with uploaded images (public bucket)' })
-  @ApiCreatePostWithImages()
-  @ApiResponse({ status: 201, description: 'Post with images created' })
-  @Post('with-images')
-  createWithImages(
+  @UseInterceptors(
+    FilesInterceptor('media', MAX_POST_MEDIA_FILES, {
+      limits: { fileSize: MAX_POST_MEDIA_SIZE_BYTES },
+      fileFilter: (_req, file, callback) => {
+        if (
+          !file.mimetype.startsWith('image/') &&
+          !file.mimetype.startsWith('video/')
+        ) {
+          callback(
+            new BadRequestException('Only image or video files are allowed'),
+            false,
+          );
+          return;
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  create(
     @Req() req: RequestWithUser,
-    @Body() body: CreatePostWithImagesDto,
-    @UploadedFiles() images: UploadedImageFile[],
+    @Body() createPostDto: CreatePostDto,
+    @UploadedFiles() media: UploadedImageFile[],
   ) {
-    return this.postsService.createWithPublicImages(
+    const trimmedContent = (createPostDto.content ?? '').trim();
+    if (!trimmedContent && (media?.length ?? 0) === 0) {
+      throw new BadRequestException(
+        'Post must contain text content or at least one media file',
+      );
+    }
+
+    return this.postsService.createWithPublicMedia(
       req.user.userId,
-      body.content,
-      images ?? [],
+      trimmedContent,
+      media,
     );
   }
 

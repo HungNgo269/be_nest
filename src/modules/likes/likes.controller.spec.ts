@@ -10,6 +10,7 @@ describe('LikesController', () => {
     findAll: jest.fn(),
     findOne: jest.fn(),
     update: jest.fn(),
+    deleteByPostAndUser: jest.fn(),
     delete: jest.fn(),
   };
   const loggerMock = {

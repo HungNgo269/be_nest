@@ -6,8 +6,8 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes } from '@nestjs/swagger';
 import {
-  MAX_POST_IMAGE_FILES,
-  MAX_POST_IMAGE_SIZE_BYTES,
+  MAX_POST_MEDIA_FILES,
+  MAX_POST_MEDIA_SIZE_BYTES,
 } from '../constants/posts-upload.constants';
 
 export const ApiCreatePostWithImages = () =>
@@ -27,8 +27,8 @@ export const ApiCreatePostWithImages = () =>
       },
     }),
     UseInterceptors(
-      FilesInterceptor('images', MAX_POST_IMAGE_FILES, {
-        limits: { fileSize: MAX_POST_IMAGE_SIZE_BYTES },
+      FilesInterceptor('images', MAX_POST_MEDIA_FILES, {
+        limits: { fileSize: MAX_POST_MEDIA_SIZE_BYTES },
         fileFilter: (_req, file, callback) => {
           if (!file.mimetype.startsWith('image/')) {
             callback(

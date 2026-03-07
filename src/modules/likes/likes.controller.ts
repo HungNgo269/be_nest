@@ -80,6 +80,14 @@ export class LikesController {
   }
 
   @Authenticated()
+  @ApiOperation({ summary: 'Delete current user like by post id' })
+  @ApiResponse({ status: 200, description: 'Like deleted (or already absent)' })
+  @Delete('post/:postId')
+  deleteByPost(@Req() req: RequestWithUser, @Param('postId') postId: string) {
+    return this.likesService.deleteByPostAndUser(postId, req.user.userId);
+  }
+
+  @Authenticated()
   @OwnerProtected('like', 'userId')
   @ApiOperation({ summary: 'Delete like' })
   @ApiResponse({ status: 200, description: 'Like deleted' })
