@@ -70,6 +70,8 @@ export class IsOwnerGuard implements CanActivate {
 
   private async getEntity(model: string, id: string): Promise<unknown> {
     switch (model) {
+      case 'user':
+        return this.database.user.findUnique({ where: { id } });
       case 'post':
         return this.database.post.findUnique({ where: { id } });
       case 'comment':

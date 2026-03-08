@@ -19,6 +19,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { SharesModule } from './shares/shares.module';
 import { FollowsModule } from './follows/follows.module';
 import { FriendsModule } from './friends/friends.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { FriendsModule } from './friends/friends.module';
     SharesModule,
     FollowsModule,
     FriendsModule,
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [

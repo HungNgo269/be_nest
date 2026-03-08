@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -10,6 +14,7 @@ import {
   UserProfileFeedResponse,
 } from './interface/user.apiInterface';
 import { ProfileTimelineItem } from './interface/user.interface';
+import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
 
 @Injectable()
 export class UsersService {
@@ -72,6 +77,84 @@ export class UsersService {
     this.logger.log(`Deleting user ${id}`);
     try {
       return await this.database.user.delete({ where: { id } });
+    } catch {
+      this.logger.warn(`User not found: ${id}`);
+      throw new NotFoundException('User not found');
+    }
+  }
+
+  async createBio(id: string, payload: UpsertUserBioDto) {
+    this.logger.log(`Creating bio for user ${id}`);
+
+    const existing = await this.database.user.findUnique({
+      where: { id },
+      select: { id: true, bio: true },
+    });
+
+    if (!existing) {
+      this.logger.warn(`User not found: ${id}`);
+      throw new NotFoundException('User not found');
+    }
+
+    if (existing.bio) {
+      throw new BadRequestException('Bio already exists');
+    }
+
+    const updated = await this.database.user.update({
+      where: { id },
+      data: { bio: payload.bio },
+      select: { id: true, bio: true },
+    });
+
+    return { userId: updated.id, bio: updated.bio };
+  }
+
+  async findBio(id: string) {
+    this.logger.log(`Finding bio for user ${id}`);
+
+    const user = await this.database.user.findFirst({
+      where: {
+        OR: [{ id }, { handle: id }],
+      },
+      select: { id: true, bio: true },
+    });
+
+    if (!user) {
+      this.logger.warn(`User not found: ${id}`);
+      throw new NotFoundException('User not found');
+    }
+
+    return { userId: user.id, bio: user.bio };
+  }
+
+  async updateBio(id: string, payload: UpsertUserBioDto) {
+    this.logger.log(`Updating bio for user ${id}`);
+
+    try {
+      const updated = await this.database.user.update({
+        where: { id },
+        data: { bio: payload.bio },
+        select: { id: true, bio: true },
+      });
+
+      return { userId: updated.id, bio: updated.bio };
+    } catch {
+      this.logger.warn(`User not found: ${id}`);
+      throw new NotFoundException('User not found');
+    }
+  }
+
+  async deleteBio(id: string) {
+    this.logger.log(`Deleting bio for user ${id}`);
+
+    try {
+      const updated = await this.database.user.update({
+        where: { id },
+        data: { bio: null },
+        select: { id: true, bio: true },
+      });
+
+      return { userId: updated.id, bio: updated.bio };
     } catch {
       this.logger.warn(`User not found: ${id}`);
       throw new NotFoundException('User not found');

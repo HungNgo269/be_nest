@@ -96,11 +96,12 @@ export class PostsController {
   }
 
   @Throttle({ short: { ttl: 1000, limit: 3 } })
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get post by id' })
   @ApiResponse({ status: 200, description: 'Return post by id' })
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.postsService.findOne(id);
+  findOne(@Req() req: MaybeAuthRequest, @Param('id') id: string) {
+    return this.postsService.findOne(id, req.user?.userId);
   }
 
   @Authenticated()

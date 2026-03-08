@@ -122,14 +122,54 @@ export class PostsService {
     };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, viewerId?: string) {
     this.logger.log(`Finding post ${id}`);
-    const post = await this.database.post.findUnique({ where: { id } });
+    const post = await this.database.post.findUnique({
+      where: { id },
+      include: {
+        author: {
+          select: {
+            id: true,
+            handle: true,
+            name: true,
+            email: true,
+            avatarUrl: true,
+            gender: true,
+          },
+        },
+        _count: {
+          select: { likes: true, comments: true, shares: true },
+        },
+      },
+    });
     if (!post) {
       this.logger.warn(`Post not found: ${id}`);
       throw new NotFoundException('Post not found');
     }
-    return post;
+
+    const likedByMe = viewerId
+      ? !!(await this.database.like.findUnique({
+          where: {
+            userId_postId: {
+              userId: viewerId,
+              postId: id,
+            },
+          },
+          select: { id: true },
+        }))
+      : false;
+
+    return {
+      id: post.id,
+      content: post.content,
+      mediaUrls: post.mediaUrls,
+      createdAt: post.createdAt,
+      author: post.author,
+      commentsCount: post._count.comments,
+      likesCount: post._count.likes,
+      sharesCount: post._count.shares,
+      likedByMe,
+    };
   }
 
   async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
