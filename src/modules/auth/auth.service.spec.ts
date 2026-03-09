@@ -6,6 +6,7 @@ import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { GeoIpService } from './geo-ip.service';
 
 jest.mock('argon2', () => ({
   verify: jest.fn(),
@@ -19,6 +20,10 @@ describe('AuthService', () => {
     user: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    loginLog: {
       create: jest.fn(),
     },
     refreshToken: {
@@ -38,9 +43,12 @@ describe('AuthService', () => {
     warn: jest.fn(),
     error: jest.fn(),
   };
+  const geoIpServiceMock = {
+    resolveGeoFromIp: jest.fn(),
+  };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -48,6 +56,7 @@ describe('AuthService', () => {
         { provide: JwtService, useValue: jwtMock },
         { provide: SnowflakeService, useValue: { generate: () => BigInt(1) } },
         { provide: MyLoggerService, useValue: loggerMock },
+        { provide: GeoIpService, useValue: geoIpServiceMock },
       ],
     }).compile();
 

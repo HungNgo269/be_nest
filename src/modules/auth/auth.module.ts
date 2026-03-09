@@ -9,6 +9,7 @@ import { RefreshTokenStrategy } from './strategies/refresh.strategy';
 import { DatabaseModule } from 'src/database/database.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { GeoIpService } from './geo-ip.service';
 
 @Module({
   imports: [
@@ -27,6 +28,12 @@ import { ThrottlerModule } from '@nestjs/throttler';
     LoggerModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, JwtAuthGuard, RefreshTokenStrategy],
+  providers: [
+    AuthService,
+    GeoIpService,
+    JwtStrategy,
+    JwtAuthGuard,
+    RefreshTokenStrategy,
+  ],
 })
 export class AuthModule {}

@@ -13,7 +13,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { LoginDto } from './dto/login.dto';
@@ -25,6 +25,7 @@ import type {
   RequestWithRefreshToken,
 } from './interface/request.interface';
 import { Throttle } from '@nestjs/throttler';
+import { extractClientIp } from './utils/ip.util';
 
 const REFRESH_COOKIE_PATH = '/api/auth/refresh';
 
@@ -42,8 +43,37 @@ export class AuthController {
   @ApiOperation({ summary: 'User register' })
   @ApiResponse({ status: 201, description: 'Register successful' })
   @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const user = await this.authService.register(dto, {
+      ip: extractClientIp(req),
+    });
+    const tokens = await this.authService.getTokens(user.id, user.email);
+    const userAgent = req.headers['user-agent'];
+    await this.authService.addRefreshTokenInDb(
+      user.id,
+      tokens.refreshToken,
+      userAgent ?? '',
+    );
+
+    const isProduction = process.env.NODE_ENV === 'production';
+    res.cookie('accessToken', tokens.accessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'strict',
+    });
+
+    res.cookie('refreshToken', tokens.refreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'strict',
+      path: REFRESH_COOKIE_PATH,
+    });
+
+    return { message: 'Registered and logged in', user };
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -52,10 +82,12 @@ export class AuthController {
   @Post('login')
   async login(
     @Body() dto: LoginDto,
-    @Req() req: RequestWithUser,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const user = await this.authService.login(dto);
+    const user = await this.authService.login(dto, {
+      ip: extractClientIp(req),
+    });
     const tokens = await this.authService.getTokens(user.id, user.email);
     const userAgent = req.headers['user-agent'];
     await this.authService.addRefreshTokenInDb(

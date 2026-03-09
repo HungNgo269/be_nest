@@ -6,7 +6,10 @@ describe('handle.helper', () => {
   });
 
   it('builds unique handle from email login name', async () => {
-    const handle = await buildUniqueHandle('john@example.com', async () => false);
+    const handle = await buildUniqueHandle(
+      'john@example.com',
+      async () => false,
+    );
     expect(handle).toBe('john');
   });
 

@@ -21,6 +21,7 @@ model User {
   gender        Gender
   avatarUrl     String?
   refreshTokens RefreshToken[]
+  loginLogs     LoginLog[]
 
   latitude  Float?
   longitude Float?
@@ -46,6 +47,25 @@ model User {
 
   @@index([email])
   @@index([latitude, longitude])
+}
+
+model LoginLog {
+  id        String    @id @default(cuid())
+  userId    String
+  event     AuthEvent
+  ipAddress String?   @db.VarChar(45)
+  ipLat     Decimal?  @db.Decimal(9, 6)
+  ipLng     Decimal?  @db.Decimal(9, 6)
+  ipCity    String?   @db.VarChar(100)
+  ipRegion  String?   @db.VarChar(100)
+  ipCountry String?   @db.VarChar(2)
+  ipIsp     String?   @db.VarChar(100)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([ipAddress])
 }
 
 model RefreshToken {
@@ -305,4 +325,9 @@ enum MessageType {
   FILE
   LOCATION
   SYSTEM
+}
+
+enum AuthEvent {
+  REGISTER
+  LOGIN
 }

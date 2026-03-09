@@ -12,6 +12,13 @@ import { RegisterDto } from './dto/register.dto';
 import * as argon2 from 'argon2';
 import { JwtService } from '@nestjs/jwt';
 import { buildUniqueHandle } from './helpers/handle.helper';
+import { normalizeIpAddress } from './utils/ip.util';
+import { GeoIpService } from './geo-ip.service';
+import type { AuthEvent } from '@prisma/client';
+
+type AuthMetadata = {
+  ip?: string | null;
+};
 
 @Injectable()
 export class AuthService {
@@ -20,12 +27,48 @@ export class AuthService {
     private jwtService: JwtService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
+    private readonly geoIpService: GeoIpService,
   ) {
     this.logger.setContext(AuthService.name);
   }
 
-  async register(credentials: RegisterDto) {
+  private async logAuthEvent(
+    userId: string,
+    event: AuthEvent,
+    metadata?: AuthMetadata,
+  ) {
+    const ipAddress = normalizeIpAddress(metadata?.ip);
+    const geo = await this.geoIpService.resolveGeoFromIp(ipAddress);
+
+    try {
+      await this.database.loginLog.create({
+        data: {
+          userId,
+          event,
+          ipAddress,
+          ipLat: geo?.ipLat ?? null,
+          ipLng: geo?.ipLng ?? null,
+          ipCity: geo?.ipCity ?? null,
+          ipRegion: geo?.ipRegion ?? null,
+          ipCountry: geo?.ipCountry ?? null,
+          ipIsp: geo?.ipIsp ?? null,
+        },
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unknown login log error';
+      this.logger.warn(
+        `Failed to write auth log for user ${userId}: ${message}`,
+      );
+    }
+  }
+
+  async register(credentials: RegisterDto, metadata?: AuthMetadata) {
     const { email, password, ...rest } = credentials;
+    const authMetadata: AuthMetadata = {
+      ip: metadata?.ip,
+    };
+
     const existingUser = await this.database.user.findUnique({
       where: { email },
     });
@@ -44,7 +87,7 @@ export class AuthService {
       ),
     );
 
-    return this.database.user.create({
+    const createdUser = await this.database.user.create({
       data: {
         id: id,
         email: email,
@@ -53,9 +96,17 @@ export class AuthService {
         ...rest,
       },
     });
+
+    await this.logAuthEvent(createdUser.id, 'REGISTER', authMetadata);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password: _password, ...safeUser } = createdUser;
+    return safeUser;
   }
-  async login(credentials: LoginDto) {
+  async login(credentials: LoginDto, metadata?: AuthMetadata) {
     const { email, password } = credentials;
+    const authMetadata: AuthMetadata = {
+      ip: metadata?.ip,
+    };
 
     const user = await this.database.user.findUnique({
       where: { email },
@@ -69,6 +120,8 @@ export class AuthService {
     if (!isPasswordValid) {
       throw new UnauthorizedException('Wrong credentials');
     }
+
+    await this.logAuthEvent(user.id, 'LOGIN', authMetadata);
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _password, ...safeUser } = user;
