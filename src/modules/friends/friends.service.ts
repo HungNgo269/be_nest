@@ -13,6 +13,7 @@ import {
   FriendActionResponse,
   FriendshipStatusResponse,
 } from './interface/friend.interface';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class FriendsService {
@@ -20,6 +21,7 @@ export class FriendsService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async getFriends(
@@ -132,21 +134,16 @@ export class FriendsService {
     }
 
     const id = this.snowflake.generate().toString();
-    await this.database.$transaction(async (tx) => {
-      await tx.friendship.create({
-        data: { id, senderId, receiverId, status: 'PENDING' },
-      });
+    await this.database.friendship.create({
+      data: { id, senderId, receiverId, status: 'PENDING' },
+    });
 
-      const notifId = this.snowflake.generate().toString();
-      await tx.notification.create({
-        data: {
-          id: notifId,
-          userId: receiverId,
-          type: 'FRIEND_REQUEST',
-          actorId: senderId,
-          message: 'sent you a friend request',
-        },
-      });
+    await this.notificationsService.createAndDispatch({
+      userId: receiverId,
+      type: 'FRIEND_REQUEST',
+      actorId: senderId,
+      referenceId: null,
+      message: 'sent you a friend request',
     });
 
     return { success: true, message: 'Friend request sent' };
@@ -188,22 +185,17 @@ export class FriendsService {
       throw new NotFoundException('No pending friend request found');
     }
 
-    await this.database.$transaction(async (tx) => {
-      await tx.friendship.update({
-        where: { id: friendship.id },
-        data: { status: 'ACCEPTED' },
-      });
+    await this.database.friendship.update({
+      where: { id: friendship.id },
+      data: { status: 'ACCEPTED' },
+    });
 
-      const notifId = this.snowflake.generate().toString();
-      await tx.notification.create({
-        data: {
-          id: notifId,
-          userId: senderId,
-          type: 'FRIEND_ACCEPTED',
-          actorId: receiverId,
-          message: 'accepted your friend request',
-        },
-      });
+    await this.notificationsService.createAndDispatch({
+      userId: senderId,
+      type: 'FRIEND_ACCEPTED',
+      actorId: receiverId,
+      referenceId: null,
+      message: 'accepted your friend request',
     });
 
     return { success: true, message: 'Friend request accepted' };

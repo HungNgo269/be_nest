@@ -9,6 +9,7 @@ import { UpdateCommentDto } from './dto/update-comment.dto';
 import { Comment } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import type { CreateCommentInput } from './interface/comment.interface';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class CommentsService {
@@ -16,6 +17,7 @@ export class CommentsService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
+    private readonly notificationsService: NotificationsService,
   ) {
     this.logger.setContext(CommentsService.name);
   }
@@ -28,12 +30,32 @@ export class CommentsService {
       await this.assertValidParent(commentDto.parentId, commentDto.postId);
     }
 
-    return this.database.comment.create({
+    const post = await this.database.post.findUnique({
+      where: { id: commentDto.postId },
+      select: { id: true, authorId: true },
+    });
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+
+    const createdComment = await this.database.comment.create({
       data: {
         id: id,
         ...commentDto,
       },
     });
+
+    if (post.authorId !== commentDto.authorId) {
+      await this.notificationsService.createAndDispatch({
+        userId: post.authorId,
+        type: 'COMMENT',
+        actorId: commentDto.authorId,
+        referenceId: post.id,
+        message: 'commented on your post',
+      });
+    }
+
+    return createdComment;
   }
 
   findAll(

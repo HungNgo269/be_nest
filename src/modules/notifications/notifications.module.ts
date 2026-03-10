@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { SnowflakeModule } from 'src/common/snowflake/snowflake.module';
+import { DatabaseModule } from 'src/database/database.module';
+import { LoggerModule } from 'src/my-logger/my-logger.module';
+import { RedisModule } from 'src/modules/redis/redis.module';
+import { NotificationsCacheService } from './notifications.cache.service';
+import { NotificationsController } from './notifications.controller';
+import { NotificationsGateway } from './notifications.gateway';
+import { NotificationsService } from './notifications.service';
+
+@Module({
+  imports: [
+    DatabaseModule,
+    SnowflakeModule,
+    RedisModule,
+    LoggerModule,
+    JwtModule.register({}),
+  ],
+  controllers: [NotificationsController],
+  providers: [
+    NotificationsCacheService,
+    NotificationsGateway,
+    NotificationsService,
+  ],
+  exports: [NotificationsService],
+})
+export class NotificationsModule {}

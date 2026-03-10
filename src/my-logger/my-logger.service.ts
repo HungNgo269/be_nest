@@ -51,7 +51,11 @@ export class MyLoggerService extends ConsoleLogger {
   }
 
   warn(message: any, context?: string) {
-    super.warn(message, context);
+    if (context) {
+      super.warn(message, context);
+    } else {
+      super.warn(message);
+    }
     this.winstonLogger.warn(message, { context: context || this.context });
   }
 }

@@ -4,6 +4,7 @@ import { SnowflakeService } from '../../common/snowflake/snowflake.service';
 import { MyLoggerService } from '../../my-logger/my-logger.service';
 import { UserListResponseDto } from '../users/dto/user-list.dto';
 import type { FollowActionResponse } from './interface/follow.interface';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class FollowsService {
@@ -11,6 +12,7 @@ export class FollowsService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async followUser(
@@ -38,25 +40,20 @@ export class FollowsService {
       return { success: true, message: 'Already following' };
     }
 
-    await this.database.$transaction(async (tx) => {
-      await tx.follow.create({
-        data: {
-          id,
-          followerId,
-          followingId,
-        },
-      });
+    await this.database.follow.create({
+      data: {
+        id,
+        followerId,
+        followingId,
+      },
+    });
 
-      const notificationId = this.snowflake.generate().toString();
-      await tx.notification.create({
-        data: {
-          id: notificationId,
-          userId: followingId,
-          type: 'NEW_FOLLOWER',
-          actorId: followerId,
-          message: 'started following you',
-        },
-      });
+    await this.notificationsService.createAndDispatch({
+      userId: followingId,
+      type: 'NEW_FOLLOWER',
+      actorId: followerId,
+      referenceId: null,
+      message: 'started following you',
     });
 
     return { success: true, message: 'Followed successfully' };

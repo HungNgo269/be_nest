@@ -4,9 +4,10 @@ import { CommentsService } from './comments.service';
 import { SnowflakeModule } from 'src/common/snowflake/snowflake.module';
 import { DatabaseModule } from 'src/database/database.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [SnowflakeModule, DatabaseModule, LoggerModule],
+  imports: [SnowflakeModule, DatabaseModule, LoggerModule, NotificationsModule],
   controllers: [CommentsController],
   providers: [CommentsService],
 })

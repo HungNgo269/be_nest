@@ -5,6 +5,7 @@ import { UpdateLikeDto } from './dto/update-like.dto';
 import { Like, Prisma } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import type { CreateLikeInput } from './interface/like.interface';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class LikesService {
@@ -12,11 +13,20 @@ export class LikesService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
+    private readonly notificationsService: NotificationsService,
   ) {
     this.logger.setContext(LikesService.name);
   }
 
   async create(likeDto: CreateLikeInput): Promise<Like> {
+    const post = await this.database.post.findUnique({
+      where: { id: likeDto.postId },
+      select: { id: true, authorId: true },
+    });
+    if (!post) {
+      throw new NotFoundException('Post not found');
+    }
+
     const existingLike = await this.database.like.findUnique({
       where: {
         userId_postId: {
@@ -45,6 +55,16 @@ export class LikesService {
           data: { likesCount: { increment: 1 } },
         }),
       ]);
+
+      if (post.authorId !== likeDto.userId) {
+        await this.notificationsService.createAndDispatch({
+          userId: post.authorId,
+          type: 'LIKE',
+          actorId: likeDto.userId,
+          referenceId: post.id,
+          message: 'liked your post',
+        });
+      }
 
       return like;
     } catch (error) {

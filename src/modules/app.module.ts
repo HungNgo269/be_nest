@@ -20,6 +20,7 @@ import { SharesModule } from './shares/shares.module';
 import { FollowsModule } from './follows/follows.module';
 import { FriendsModule } from './friends/friends.module';
 import { ReportsModule } from './reports/reports.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { ReportsModule } from './reports/reports.module';
     FollowsModule,
     FriendsModule,
     ReportsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

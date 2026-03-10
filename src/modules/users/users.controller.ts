@@ -24,6 +24,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
 import { Authenticated } from 'src/common/decorators/authenticated.decorator';
@@ -155,6 +156,7 @@ export class UsersController {
   }
 
   @Get(':id/profile')
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get user profile with paginated posts' })
   @ApiQuery({
     name: 'page',
@@ -171,6 +173,7 @@ export class UsersController {
     description: 'Return user profile and paginated posts',
   })
   findUserProfile(
+    @Req() req: RequestWithUser,
     @Param('id') id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -180,6 +183,7 @@ export class UsersController {
     return this.usersService.findProfileWithPosts(id, {
       page: Number.isFinite(parsedPage) ? parsedPage : 1,
       limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
+      viewerId: req.user?.userId,
     });
   }
 
