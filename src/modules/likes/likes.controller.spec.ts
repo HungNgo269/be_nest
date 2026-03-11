@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { LikesController } from './likes.controller';
 import { LikesService } from './likes.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
+import { DatabaseService } from 'src/database/database.service';
 
 describe('LikesController', () => {
   let controller: LikesController;
@@ -30,6 +32,14 @@ describe('LikesController', () => {
         {
           provide: MyLoggerService,
           useValue: loggerMock,
+        },
+        {
+          provide: IsOwnerGuard,
+          useValue: { canActivate: jest.fn().mockReturnValue(true) },
+        },
+        {
+          provide: DatabaseService,
+          useValue: {},
         },
       ],
     }).compile();

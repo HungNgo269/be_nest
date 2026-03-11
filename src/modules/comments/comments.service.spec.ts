@@ -3,6 +3,7 @@ import { DatabaseService } from 'src/database/database.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { CommentsService } from './comments.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('CommentsService', () => {
   let service: CommentsService;
@@ -14,11 +15,17 @@ describe('CommentsService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     },
+    post: {
+      findUnique: jest.fn(),
+    },
   };
   const loggerMock = {
     setContext: jest.fn(),
     log: jest.fn(),
     warn: jest.fn(),
+  };
+  const notificationsMock = {
+    createAndDispatch: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -36,6 +43,10 @@ describe('CommentsService', () => {
         {
           provide: MyLoggerService,
           useValue: loggerMock,
+        },
+        {
+          provide: NotificationsService,
+          useValue: notificationsMock,
         },
       ],
     }).compile();

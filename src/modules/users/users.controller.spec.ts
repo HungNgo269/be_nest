@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { IsOwnerGuard } from 'src/common/guards/is-owner.guard';
+import { DatabaseService } from 'src/database/database.service';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -26,6 +28,14 @@ describe('UsersController', () => {
       providers: [
         { provide: UsersService, useValue: usersServiceMock },
         { provide: MyLoggerService, useValue: loggerMock },
+        {
+          provide: IsOwnerGuard,
+          useValue: { canActivate: jest.fn().mockReturnValue(true) },
+        },
+        {
+          provide: DatabaseService,
+          useValue: {},
+        },
       ],
     }).compile();
 

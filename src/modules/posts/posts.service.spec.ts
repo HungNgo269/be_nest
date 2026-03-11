@@ -3,7 +3,6 @@ import { DatabaseService } from 'src/database/database.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { PostsService } from './posts.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StorageService } from '../storage/storage.service';
 
 describe('PostsService', () => {
@@ -60,33 +59,36 @@ describe('PostsService', () => {
     expect(service).toBeDefined();
   });
 
-  it('throws NotFoundException when updating a missing post', async () => {
-    databaseMock.post.findUnique.mockResolvedValueOnce(null);
-
-    await expect(
-      service.update('missing-post', 'u1', { content: 'updated content' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('throws ForbiddenException when updating a post owned by another user', async () => {
-    databaseMock.post.findUnique.mockResolvedValueOnce({
+  it('updates post by id', async () => {
+    databaseMock.post.update.mockResolvedValueOnce({
       id: 'p1',
-      authorId: 'owner-user',
+      authorId: 'u1',
+      content: 'updated content',
     });
 
     await expect(
-      service.update('p1', 'different-user', { content: 'updated content' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+      service.update('p1', 'u1', { content: 'updated content' }),
+    ).resolves.toEqual({
+      id: 'p1',
+      authorId: 'u1',
+      content: 'updated content',
+    });
+    expect(databaseMock.post.update).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      data: { content: 'updated content' },
+    });
   });
 
-  it('deletes post when request user is owner', async () => {
-    databaseMock.post.findUnique.mockResolvedValueOnce({
+  it('deletes post by id', async () => {
+    databaseMock.post.delete.mockResolvedValueOnce({
       id: 'p1',
       authorId: 'u1',
     });
-    databaseMock.post.delete.mockResolvedValueOnce({ id: 'p1' });
 
-    await expect(service.delete('p1', 'u1')).resolves.toEqual({ id: 'p1' });
+    await expect(service.delete('p1', 'u1')).resolves.toEqual({
+      id: 'p1',
+      authorId: 'u1',
+    });
     expect(databaseMock.post.delete).toHaveBeenCalledWith({
       where: { id: 'p1' },
     });

@@ -24,6 +24,16 @@ describe('UsersService', () => {
     like: {
       findMany: likeFindMany,
     },
+    share: {
+      findMany: jest.fn(),
+    },
+    follow: {
+      findUnique: jest.fn(),
+    },
+    friendship: {
+      findFirst: jest.fn(),
+      count: jest.fn(),
+    },
     $transaction: transaction,
   };
 
@@ -78,6 +88,9 @@ describe('UsersService', () => {
 
     transaction.mockResolvedValueOnce([[postRow], []]);
     likeFindMany.mockResolvedValueOnce([{ postId: 'p_1' }]);
+    databaseMock.friendship.count.mockResolvedValueOnce(0);
+    databaseMock.follow.findUnique.mockResolvedValueOnce(null);
+    databaseMock.friendship.findFirst.mockResolvedValueOnce(null);
 
     const result = await service.findProfileWithPosts('john.doe', {
       page: 1,
