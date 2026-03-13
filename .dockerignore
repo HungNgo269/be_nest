@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+logs
+ts_errors.log
+.env
+.env.*
+!.env.docker
+.git
+.gitignore
+.vscode
+.agents
+.claude
+.pnpm-store
+Dockerfile

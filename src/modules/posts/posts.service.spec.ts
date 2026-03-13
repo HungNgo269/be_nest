@@ -4,6 +4,7 @@ import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { PostsService } from './posts.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { StorageService } from '../storage/storage.service';
+import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
 
 describe('PostsService', () => {
   let service: PostsService;
@@ -27,6 +28,10 @@ describe('PostsService', () => {
   const storageMock = {
     uploadPublicFile: jest.fn(),
   };
+  const elasticsearchMock = {
+    indexDocument: jest.fn(),
+    deleteDocument: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -44,6 +49,10 @@ describe('PostsService', () => {
         {
           provide: StorageService,
           useValue: storageMock,
+        },
+        {
+          provide: ElasticsearchService,
+          useValue: elasticsearchMock,
         },
         {
           provide: MyLoggerService,

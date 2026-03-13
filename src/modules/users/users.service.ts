@@ -15,12 +15,16 @@ import {
 } from './interface/user.apiInterface';
 import { ProfileTimelineItem } from './interface/user.interface';
 import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
+import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+
+const USERS_INDEX = 'users';
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
+    private readonly elasticsearchService: ElasticsearchService,
     private readonly logger: MyLoggerService,
   ) {
     this.logger.setContext(UsersService.name);
@@ -29,13 +33,15 @@ export class UsersService {
   async create(userDto: CreateUserDto): Promise<User> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating user ${id}`);
-
-    return this.database.user.create({
+    const created = await this.database.user.create({
       data: {
         id: id,
         ...userDto,
       },
     });
+
+    await this.syncUserToSearch(created);
+    return created;
   }
 
   findAll(genderInput?: string) {
@@ -63,10 +69,12 @@ export class UsersService {
   async update(id: string, updatedUser: UpdateUserDto) {
     this.logger.log(`Updating user ${id}`);
     try {
-      return await this.database.user.update({
+      const updated = await this.database.user.update({
         where: { id },
         data: updatedUser,
       });
+      await this.syncUserToSearch(updated);
+      return updated;
     } catch {
       this.logger.warn(`User not found: ${id}`);
       throw new NotFoundException('User not found');
@@ -76,7 +84,9 @@ export class UsersService {
   async delete(id: string) {
     this.logger.log(`Deleting user ${id}`);
     try {
-      return await this.database.user.delete({ where: { id } });
+      const deleted = await this.database.user.delete({ where: { id } });
+      await this.removeUserFromSearch(id);
+      return deleted;
     } catch {
       this.logger.warn(`User not found: ${id}`);
       throw new NotFoundException('User not found');
@@ -103,8 +113,9 @@ export class UsersService {
     const updated = await this.database.user.update({
       where: { id },
       data: { bio: payload.bio },
-      select: { id: true, bio: true },
+      select: { id: true, name: true, handle: true, bio: true },
     });
+    await this.syncUserToSearch(updated);
 
     return { userId: updated.id, bio: updated.bio };
   }
@@ -134,8 +145,9 @@ export class UsersService {
       const updated = await this.database.user.update({
         where: { id },
         data: { bio: payload.bio },
-        select: { id: true, bio: true },
+        select: { id: true, name: true, handle: true, bio: true },
       });
+      await this.syncUserToSearch(updated);
 
       return { userId: updated.id, bio: updated.bio };
     } catch {
@@ -151,8 +163,9 @@ export class UsersService {
       const updated = await this.database.user.update({
         where: { id },
         data: { bio: null },
-        select: { id: true, bio: true },
+        select: { id: true, name: true, handle: true, bio: true },
       });
+      await this.syncUserToSearch(updated);
 
       return { userId: updated.id, bio: updated.bio };
     } catch {
@@ -375,5 +388,33 @@ export class UsersService {
         totalPosts,
       },
     };
+  }
+
+  private async syncUserToSearch(
+    user: Pick<User, 'id' | 'name' | 'handle' | 'bio'>,
+  ) {
+    try {
+      await this.elasticsearchService.indexDocument(USERS_INDEX, user.id, {
+        id: user.id,
+        name: user.name,
+        handle: user.handle,
+        username: user.handle,
+        bio: user.bio,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `User ${user.id} saved to database but failed to sync to Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  private async removeUserFromSearch(userId: string) {
+    try {
+      await this.elasticsearchService.deleteDocument(USERS_INDEX, userId);
+    } catch (error) {
+      this.logger.warn(
+        `User ${userId} deleted from database but failed to remove from Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
   }
 }

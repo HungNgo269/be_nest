@@ -11,6 +11,9 @@ import {
   UploadImageInput,
 } from './interface/post.interface';
 import { StorageService } from '../storage/storage.service';
+import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+
+const POSTS_INDEX = 'posts';
 
 @Injectable()
 export class PostsService {
@@ -18,6 +21,7 @@ export class PostsService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly storageService: StorageService,
+    private readonly elasticsearchService: ElasticsearchService,
     private readonly logger: MyLoggerService,
   ) {
     this.logger.setContext(PostsService.name);
@@ -26,13 +30,15 @@ export class PostsService {
   async create(postDto: CreatePostInput): Promise<Post> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating post ${id}`);
-
-    return this.database.post.create({
+    const created = await this.database.post.create({
       data: {
         id: id,
         ...postDto,
       },
     });
+
+    await this.syncPostToSearch(created);
+    return created;
   }
 
   async createWithPublicMedia(
@@ -175,17 +181,47 @@ export class PostsService {
   async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
     void requestUserId;
     this.logger.log(`Updating post ${id}`);
-
-    return this.database.post.update({
+    const updated = await this.database.post.update({
       where: { id },
       data: updatedPost,
     });
+
+    await this.syncPostToSearch(updated);
+    return updated;
   }
 
   async delete(id: string, requestUserId: string) {
     void requestUserId;
     this.logger.log(`Deleting post ${id}`);
+    const deleted = await this.database.post.delete({ where: { id } });
+    await this.removePostFromSearch(id);
+    return deleted;
+  }
 
-    return this.database.post.delete({ where: { id } });
+  private async syncPostToSearch(post: Pick<Post, 'id' | 'content' | 'authorId' | 'createdAt'>) {
+    try {
+      await this.elasticsearchService.indexDocument(POSTS_INDEX, post.id, {
+        id: post.id,
+        content: post.content,
+        authorId: post.authorId,
+        author_id: post.authorId,
+        createdAt: post.createdAt.toISOString(),
+        created_at: post.createdAt.toISOString(),
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Post ${post.id} saved to database but failed to sync to Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  private async removePostFromSearch(postId: string) {
+    try {
+      await this.elasticsearchService.deleteDocument(POSTS_INDEX, postId);
+    } catch (error) {
+      this.logger.warn(
+        `Post ${postId} deleted from database but failed to remove from Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
   }
 }

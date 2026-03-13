@@ -21,6 +21,8 @@ import { FollowsModule } from './follows/follows.module';
 import { FriendsModule } from './friends/friends.module';
 import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -44,6 +46,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     FriendsModule,
     ReportsModule,
     NotificationsModule,
+    ElasticsearchModule,
+    SearchModule,
   ],
   controllers: [AppController],
   providers: [

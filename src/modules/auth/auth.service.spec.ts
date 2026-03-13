@@ -7,6 +7,7 @@ import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { GeoIpService } from './geo-ip.service';
+import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
 
 jest.mock('argon2', () => ({
   verify: jest.fn(),
@@ -46,6 +47,9 @@ describe('AuthService', () => {
   const geoIpServiceMock = {
     resolveGeoFromIp: jest.fn(),
   };
+  const elasticsearchMock = {
+    indexDocument: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -57,6 +61,7 @@ describe('AuthService', () => {
         { provide: SnowflakeService, useValue: { generate: () => BigInt(1) } },
         { provide: MyLoggerService, useValue: loggerMock },
         { provide: GeoIpService, useValue: geoIpServiceMock },
+        { provide: ElasticsearchService, useValue: elasticsearchMock },
       ],
     }).compile();
 
