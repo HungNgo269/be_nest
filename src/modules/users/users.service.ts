@@ -7,6 +7,7 @@ import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { Gender, User } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import {
@@ -16,6 +17,7 @@ import {
 import { ProfileTimelineItem } from './interface/user.interface';
 import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
 import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+import { StorageService } from '../storage/storage.service';
 
 const USERS_INDEX = 'users';
 
@@ -24,6 +26,7 @@ export class UsersService {
   constructor(
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
+    private readonly storageService: StorageService,
     private readonly elasticsearchService: ElasticsearchService,
     private readonly logger: MyLoggerService,
   ) {
@@ -72,6 +75,55 @@ export class UsersService {
       const updated = await this.database.user.update({
         where: { id },
         data: updatedUser,
+      });
+      await this.syncUserToSearch(updated);
+      return updated;
+    } catch {
+      this.logger.warn(`User not found: ${id}`);
+      throw new NotFoundException('User not found');
+    }
+  }
+
+  async updateProfileInfo(id: string, profile: UpdateMyProfileDto) {
+    this.logger.log(`Updating user profile info ${id}`);
+
+    const payload: UpdateUserDto = {};
+    if (typeof profile.name === 'string') {
+      payload.name = profile.name.trim();
+    }
+    if (typeof profile.email === 'string') {
+      payload.email = profile.email.trim();
+    }
+    if (typeof profile.gender === 'string') {
+      payload.gender = profile.gender;
+    }
+    if (typeof profile.bio === 'string') {
+      payload.bio = profile.bio.trim();
+    }
+
+    return this.update(id, payload);
+  }
+
+  async updateAvatar(
+    id: string,
+    avatar: { buffer: Buffer; mimetype: string },
+  ) {
+    this.logger.log(`Updating user avatar ${id}`);
+
+    const avatarUrl = await this.storageService.uploadPublicFile({
+      buffer: avatar.buffer,
+      mimetype: avatar.mimetype,
+    });
+
+    return this.update(id, { avatarUrl });
+  }
+
+  async deleteAvatar(id: string) {
+    this.logger.log(`Deleting user avatar ${id}`);
+    try {
+      const updated = await this.database.user.update({
+        where: { id },
+        data: { avatarUrl: null },
       });
       await this.syncUserToSearch(updated);
       return updated;

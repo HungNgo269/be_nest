@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,7 +9,9 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
   ValidationPipe,
 } from '@nestjs/common';
 import {
@@ -17,7 +20,10 @@ import {
   ApiResponse,
   ApiQuery,
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
 } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -29,6 +35,14 @@ import type { RequestWithUser } from '../auth/interface/request.interface';
 import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
 import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
+import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
+
+const MAX_AVATAR_SIZE_BYTES = 10 * 1024 * 1024;
+
+type UploadedAvatarFile = {
+  buffer: Buffer;
+  mimetype: string;
+};
 
 @ApiTags('Users')
 @SkipThrottle()
@@ -40,6 +54,7 @@ export class UsersController {
   ) {
     this.logger.setContext(UsersController.name);
   }
+
   @SkipThrottle({ default: false })
   @Get()
   @ApiOperation({ summary: 'Get all users' })
@@ -92,6 +107,66 @@ export class UsersController {
       limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
       viewerId: req.user.userId,
     });
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/profile-info')
+  @ApiOperation({ summary: 'Update current user profile info' })
+  @ApiResponse({ status: 200, description: 'Current user profile updated' })
+  updateMeProfileInfo(
+    @Req() req: RequestWithUser,
+    @Body(ValidationPipe) userUpdate: UpdateMyProfileDto,
+  ) {
+    return this.usersService.updateProfileInfo(req.user.userId, userUpdate);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('avatar', {
+      limits: { fileSize: MAX_AVATAR_SIZE_BYTES },
+      fileFilter: (_req, file, callback) => {
+        if (!file.mimetype.startsWith('image/')) {
+          callback(new BadRequestException('Only image files are allowed'), false);
+          return;
+        }
+
+        callback(null, true);
+      },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['avatar'],
+      properties: {
+        avatar: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ApiOperation({ summary: 'Upload and update current user avatar' })
+  @ApiResponse({ status: 201, description: 'Current user avatar updated' })
+  uploadMeAvatar(
+    @Req() req: RequestWithUser,
+    @UploadedFile() avatar?: UploadedAvatarFile,
+  ) {
+    if (!avatar) {
+      throw new BadRequestException('Avatar file is required');
+    }
+
+    return this.usersService.updateAvatar(req.user.userId, avatar);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/avatar')
+  @ApiOperation({ summary: 'Delete current user avatar' })
+  @ApiResponse({ status: 200, description: 'Current user avatar deleted' })
+  deleteMeAvatar(@Req() req: RequestWithUser) {
+    return this.usersService.deleteAvatar(req.user.userId);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -207,6 +282,7 @@ export class UsersController {
   ) {
     return this.usersService.update(id, userUpdate);
   }
+
   @ApiOperation({ summary: 'Delete user' })
   @ApiResponse({ status: 200, description: 'User deleted' })
   @ApiBearerAuth()

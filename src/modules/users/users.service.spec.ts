@@ -5,6 +5,7 @@ import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { NotFoundException } from '@nestjs/common';
 import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+import { StorageService } from '../storage/storage.service';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -48,6 +49,9 @@ describe('UsersService', () => {
     indexDocument: jest.fn(),
     deleteDocument: jest.fn(),
   };
+  const storageMock = {
+    uploadPublicFile: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -57,6 +61,7 @@ describe('UsersService', () => {
         { provide: DatabaseService, useValue: databaseMock },
         { provide: SnowflakeService, useValue: { generate: () => BigInt(1) } },
         { provide: ElasticsearchService, useValue: elasticsearchMock },
+        { provide: StorageService, useValue: storageMock },
         { provide: MyLoggerService, useValue: loggerMock },
       ],
     }).compile();
