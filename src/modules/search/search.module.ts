@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
+import { InfrastructureElasticsearchModule } from 'src/infrastructure/elasticSearch/elasticsearch.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
-import { ElasticsearchModule } from '../elasticsearch/elasticsearch.module';
 import { SearchController } from './search.controller';
 import { SearchService } from './search.service';
 
 @Module({
-  imports: [ElasticsearchModule, LoggerModule],
+  imports: [InfrastructureElasticsearchModule, LoggerModule],
   controllers: [SearchController],
   providers: [SearchService],
 })

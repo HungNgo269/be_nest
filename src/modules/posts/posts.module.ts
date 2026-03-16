@@ -5,7 +5,7 @@ import { SnowflakeModule } from 'src/common/snowflake/snowflake.module';
 import { DatabaseModule } from 'src/database/database.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { StorageModule } from '../storage/storage.module';
-import { ElasticsearchModule } from '../elasticsearch/elasticsearch.module';
+import { SearchSyncModule } from '../search-sync/search-sync.module';
 
 @Module({
   imports: [
@@ -13,7 +13,7 @@ import { ElasticsearchModule } from '../elasticsearch/elasticsearch.module';
     DatabaseModule,
     LoggerModule,
     StorageModule,
-    ElasticsearchModule,
+    SearchSyncModule,
   ],
   controllers: [PostsController],
   providers: [PostsService],

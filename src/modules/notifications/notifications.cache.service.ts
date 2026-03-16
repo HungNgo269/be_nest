@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { NotificationType } from '@prisma/client';
-import { RedisService } from 'src/modules/redis/redis.service';
+import { REDIS_PORT } from 'src/infrastructure/redis/redis.port';
+import type { RedisPort } from 'src/infrastructure/redis/redis.port';
 import {
   BUCKET_LIST_LIMIT,
   CACHE_TTL_SECONDS,
@@ -13,37 +14,28 @@ import {
 
 @Injectable()
 export class NotificationsCacheService {
-  constructor(private readonly redisService: RedisService) {}
+  constructor(@Inject(REDIS_PORT) private readonly redis: RedisPort) {}
 
   isEnabled() {
-    return this.redisService.isEnabled();
+    return this.redis.isEnabled();
   }
 
   async incrementUnread(userId: string): Promise<number | null> {
-    const redis = this.redisService.getClient();
-    if (!redis) {
+    const unreadCount = await this.redis.incr(this.getUnreadKey(userId));
+    if (unreadCount === null) {
       return null;
     }
-    const unreadCount = await redis.incr(this.getUnreadKey(userId));
-    await redis.expire(this.getUnreadKey(userId), CACHE_TTL_SECONDS);
-    return Number(unreadCount);
+    await this.redis.expire(this.getUnreadKey(userId), CACHE_TTL_SECONDS);
+    return unreadCount;
   }
 
   async setUnreadCount(userId: string, count: number): Promise<void> {
-    const redis = this.redisService.getClient();
-    if (!redis) {
-      return;
-    }
-    await redis.set(this.getUnreadKey(userId), Math.max(0, count));
-    await redis.expire(this.getUnreadKey(userId), CACHE_TTL_SECONDS);
+    await this.redis.set(this.getUnreadKey(userId), Math.max(0, count));
+    await this.redis.expire(this.getUnreadKey(userId), CACHE_TTL_SECONDS);
   }
 
   async getUnreadCount(userId: string): Promise<number | null> {
-    const redis = this.redisService.getClient();
-    if (!redis) {
-      return null;
-    }
-    const raw = await redis.get<number | string | null>(
+    const raw = await this.redis.get<number | string | null>(
       this.getUnreadKey(userId),
     );
     if (raw === null || raw === undefined) {
@@ -54,34 +46,30 @@ export class NotificationsCacheService {
   }
 
   async updateBucket(input: BucketUpdateInput): Promise<void> {
-    const redis = this.redisService.getClient();
-    if (!redis) {
-      return;
-    }
     const listKey = this.getBucketListKey(input.userId);
     const bucketKey = this.getBucketKey(input.userId, input.bucketId);
     const actorsKey = this.getBucketActorsKey(input.userId, input.bucketId);
 
-    await redis.lrem(listKey, 0, input.bucketId);
-    await redis.lpush(listKey, input.bucketId);
-    await redis.ltrim(listKey, 0, BUCKET_LIST_LIMIT - 1);
+    await this.redis.lrem(listKey, 0, input.bucketId);
+    await this.redis.lpush(listKey, input.bucketId);
+    await this.redis.ltrim(listKey, 0, BUCKET_LIST_LIMIT - 1);
 
     const hashInput: Record<string, string | number> = {
       type: input.type,
       referenceId: input.referenceId ?? '',
       latestAt: input.createdAtIso,
-      count: await redis.hincrby(bucketKey, 'count', 1), //(key, field, n)Tăng một field trong Hash lên n
+      count: await this.redis.hincrby(bucketKey, 'count', 1),
     };
     if (input.actorId) {
       hashInput.latestActorId = input.actorId;
-      await redis.sadd(actorsKey, input.actorId);
+      await this.redis.sadd(actorsKey, input.actorId);
     }
-    await redis.hset(bucketKey, hashInput);
+    await this.redis.hset(bucketKey, hashInput);
 
     await Promise.all([
-      redis.expire(listKey, CACHE_TTL_SECONDS),
-      redis.expire(bucketKey, CACHE_TTL_SECONDS),
-      redis.expire(actorsKey, CACHE_TTL_SECONDS),
+      this.redis.expire(listKey, CACHE_TTL_SECONDS),
+      this.redis.expire(bucketKey, CACHE_TTL_SECONDS),
+      this.redis.expire(actorsKey, CACHE_TTL_SECONDS),
     ]);
   }
 
@@ -89,11 +77,7 @@ export class NotificationsCacheService {
     userId: string,
     limit: number,
   ): Promise<BucketSnapshot[]> {
-    const redis = this.redisService.getClient();
-    if (!redis) {
-      return [];
-    }
-    const bucketIds = await redis.lrange(
+    const bucketIds = await this.redis.lrange(
       this.getBucketListKey(userId),
       0,
       Math.max(limit - 1, 0),
@@ -107,8 +91,8 @@ export class NotificationsCacheService {
         const bucketKey = this.getBucketKey(userId, bucketId);
         const actorsKey = this.getBucketActorsKey(userId, bucketId);
         const [hash, actorIds] = await Promise.all([
-          redis.hgetall<BucketHash>(bucketKey),
-          redis.smembers(actorsKey),
+          this.redis.hgetall<BucketHash>(bucketKey),
+          this.redis.smembers(actorsKey),
         ]);
         if (!hash?.type || !hash.latestAt) {
           return null;

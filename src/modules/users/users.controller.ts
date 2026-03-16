@@ -32,9 +32,6 @@ import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import type { RequestWithUser } from '../auth/interface/request.interface';
-import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
-import { Authenticated } from 'src/common/decorators/authenticated.decorator';
-import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 
 const MAX_AVATAR_SIZE_BYTES = 10 * 1024 * 1024;
@@ -178,48 +175,6 @@ export class UsersController {
     @Body(ValidationPipe) userUpdate: UpdateUserDto,
   ) {
     return this.usersService.update(req.user.userId, userUpdate);
-  }
-
-  @Authenticated()
-  @OwnerProtected('user', 'id')
-  @Post(':id/bio')
-  @ApiOperation({ summary: 'Create bio for user (owner only)' })
-  @ApiResponse({ status: 201, description: 'Bio created' })
-  createBio(
-    @Param('id') id: string,
-    @Body(ValidationPipe) payload: UpsertUserBioDto,
-  ) {
-    return this.usersService.createBio(id, payload);
-  }
-
-  @Authenticated()
-  @OwnerProtected('user', 'id')
-  @Get(':id/bio')
-  @ApiOperation({ summary: 'Get bio for user (owner only)' })
-  @ApiResponse({ status: 200, description: 'Return user bio' })
-  findBio(@Param('id') id: string) {
-    return this.usersService.findBio(id);
-  }
-
-  @Authenticated()
-  @OwnerProtected('user', 'id')
-  @Patch(':id/bio')
-  @ApiOperation({ summary: 'Update bio for user (owner only)' })
-  @ApiResponse({ status: 200, description: 'Bio updated' })
-  updateBio(
-    @Param('id') id: string,
-    @Body(ValidationPipe) payload: UpsertUserBioDto,
-  ) {
-    return this.usersService.updateBio(id, payload);
-  }
-
-  @Authenticated()
-  @OwnerProtected('user', 'id')
-  @Delete(':id/bio')
-  @ApiOperation({ summary: 'Delete bio for user (owner only)' })
-  @ApiResponse({ status: 200, description: 'Bio deleted' })
-  deleteBio(@Param('id') id: string) {
-    return this.usersService.deleteBio(id);
   }
 
   @Throttle({ short: { ttl: 1000, limit: 3 } })

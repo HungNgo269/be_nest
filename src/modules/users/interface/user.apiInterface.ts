@@ -12,6 +12,7 @@ export interface UserProfileFeedResponse {
     email: string;
     gender: string;
     avatarUrl: string | null;
+    bio: string | null;
     friendsCount: number;
     followersCount: number;
     followingCount: number;

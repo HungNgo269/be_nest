@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+import { SEARCH_ENGINE_PORT } from 'src/infrastructure/search/search-engine.port';
+import type { SearchEnginePort } from 'src/infrastructure/search/search-engine.port';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { IndexPostDto } from './dto/index-post.dto';
 import { IndexUserDto } from './dto/index-user.dto';
@@ -39,7 +41,8 @@ const USER_SEARCH_FIELDS = ['name^6', 'handle^4', 'username^4', 'bio'];
 @Injectable()
 export class SearchService {
   constructor(
-    private readonly elasticsearchService: ElasticsearchService,
+    @Inject(SEARCH_ENGINE_PORT)
+    private readonly searchEngine: SearchEnginePort,
     private readonly logger: MyLoggerService,
   ) {
     this.logger.setContext(SearchService.name);
@@ -75,7 +78,7 @@ export class SearchService {
     const from = (page - 1) * limit;
 
     try {
-      const response = await this.elasticsearchService.search(
+      const response = await this.searchEngine.search(
         POSTS_INDEX,
         {
           multi_match: {
@@ -106,7 +109,7 @@ export class SearchService {
     const from = (page - 1) * limit;
 
     try {
-      const response = await this.elasticsearchService.search(
+      const response = await this.searchEngine.search(
         USERS_INDEX,
         {
           multi_match: {
@@ -161,11 +164,7 @@ export class SearchService {
     };
 
     try {
-      await this.elasticsearchService.indexDocument(
-        POSTS_INDEX,
-        payload.id,
-        document,
-      );
+      await this.searchEngine.indexDocument(POSTS_INDEX, payload.id, document);
       return {
         indexed: true,
         index: POSTS_INDEX,
@@ -190,11 +189,7 @@ export class SearchService {
     };
 
     try {
-      await this.elasticsearchService.indexDocument(
-        USERS_INDEX,
-        payload.id,
-        document,
-      );
+      await this.searchEngine.indexDocument(USERS_INDEX, payload.id, document);
       return {
         indexed: true,
         index: USERS_INDEX,

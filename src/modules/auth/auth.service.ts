@@ -15,13 +15,11 @@ import { buildUniqueHandle } from './helpers/handle.helper';
 import { normalizeIpAddress } from './utils/ip.util';
 import { GeoIpService } from './geo-ip.service';
 import type { AuthEvent } from '@prisma/client';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+import { SearchSyncService } from '../search-sync/search-sync.service';
 
 type AuthMetadata = {
   ip?: string | null;
 };
-
-const USERS_INDEX = 'users';
 
 @Injectable()
 export class AuthService {
@@ -31,7 +29,7 @@ export class AuthService {
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
     private readonly geoIpService: GeoIpService,
-    private readonly elasticsearchService: ElasticsearchService,
+    private readonly searchSyncService: SearchSyncService,
   ) {
     this.logger.setContext(AuthService.name);
   }
@@ -91,42 +89,31 @@ export class AuthService {
       ),
     );
 
-    const createdUser = await this.database.user.create({
-      data: {
-        id: id,
-        email: email,
-        password: hashedPassword,
-        handle: handle,
-        ...rest,
-      },
+    const createdUser = await this.database.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          id: id,
+          email: email,
+          password: hashedPassword,
+          handle: handle,
+          ...rest,
+        },
+      });
+
+      await this.searchSyncService.enqueueUserUpsert(tx, {
+        id: user.id,
+        name: user.name,
+        handle: user.handle,
+        bio: user.bio,
+      });
+
+      return user;
     });
-    await this.syncRegisteredUserToSearch(createdUser);
 
     await this.logAuthEvent(createdUser.id, 'REGISTER', authMetadata);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _password, ...safeUser } = createdUser;
     return safeUser;
-  }
-
-  private async syncRegisteredUserToSearch(user: {
-    id: string;
-    name: string;
-    handle: string | null;
-    bio?: string | null;
-  }) {
-    try {
-      await this.elasticsearchService.indexDocument(USERS_INDEX, user.id, {
-        id: user.id,
-        name: user.name,
-        handle: user.handle,
-        username: user.handle,
-        bio: user.bio ?? null,
-      });
-    } catch (error) {
-      this.logger.warn(
-        `User ${user.id} registered in database but failed to sync to Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
-    }
   }
 
   async login(credentials: LoginDto, metadata?: AuthMetadata) {

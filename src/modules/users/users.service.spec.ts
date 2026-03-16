@@ -4,8 +4,8 @@ import { DatabaseService } from 'src/database/database.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { NotFoundException } from '@nestjs/common';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
 import { StorageService } from '../storage/storage.service';
+import { SearchSyncService } from '../search-sync/search-sync.service';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -45,9 +45,9 @@ describe('UsersService', () => {
     warn: jest.fn(),
     error: jest.fn(),
   };
-  const elasticsearchMock = {
-    indexDocument: jest.fn(),
-    deleteDocument: jest.fn(),
+  const searchSyncMock = {
+    enqueueUserUpsert: jest.fn(),
+    enqueueUserDelete: jest.fn(),
   };
   const storageMock = {
     uploadPublicFile: jest.fn(),
@@ -55,12 +55,13 @@ describe('UsersService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    transaction.mockImplementation(async (callback) => callback(databaseMock));
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: DatabaseService, useValue: databaseMock },
         { provide: SnowflakeService, useValue: { generate: () => BigInt(1) } },
-        { provide: ElasticsearchService, useValue: elasticsearchMock },
+        { provide: SearchSyncService, useValue: searchSyncMock },
         { provide: StorageService, useValue: storageMock },
         { provide: MyLoggerService, useValue: loggerMock },
       ],

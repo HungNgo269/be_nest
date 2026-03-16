@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -15,11 +11,8 @@ import {
   UserProfileFeedResponse,
 } from './interface/user.apiInterface';
 import { ProfileTimelineItem } from './interface/user.interface';
-import { UpsertUserBioDto } from './dto/upsert-user-bio.dto';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
 import { StorageService } from '../storage/storage.service';
-
-const USERS_INDEX = 'users';
+import { SearchSyncService } from '../search-sync/search-sync.service';
 
 @Injectable()
 export class UsersService {
@@ -27,7 +20,7 @@ export class UsersService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly storageService: StorageService,
-    private readonly elasticsearchService: ElasticsearchService,
+    private readonly searchSyncService: SearchSyncService,
     private readonly logger: MyLoggerService,
   ) {
     this.logger.setContext(UsersService.name);
@@ -36,14 +29,23 @@ export class UsersService {
   async create(userDto: CreateUserDto): Promise<User> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating user ${id}`);
-    const created = await this.database.user.create({
-      data: {
-        id: id,
-        ...userDto,
-      },
-    });
+    const created = await this.database.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          id: id,
+          ...userDto,
+        },
+      });
 
-    await this.syncUserToSearch(created);
+      await this.searchSyncService.enqueueUserUpsert(tx, {
+        id: user.id,
+        name: user.name,
+        handle: user.handle,
+        bio: user.bio,
+      });
+
+      return user;
+    });
     return created;
   }
 
@@ -72,12 +74,21 @@ export class UsersService {
   async update(id: string, updatedUser: UpdateUserDto) {
     this.logger.log(`Updating user ${id}`);
     try {
-      const updated = await this.database.user.update({
-        where: { id },
-        data: updatedUser,
+      return await this.database.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id },
+          data: updatedUser,
+        });
+
+        await this.searchSyncService.enqueueUserUpsert(tx, {
+          id: updated.id,
+          name: updated.name,
+          handle: updated.handle,
+          bio: updated.bio,
+        });
+
+        return updated;
       });
-      await this.syncUserToSearch(updated);
-      return updated;
     } catch {
       this.logger.warn(`User not found: ${id}`);
       throw new NotFoundException('User not found');
@@ -104,10 +115,7 @@ export class UsersService {
     return this.update(id, payload);
   }
 
-  async updateAvatar(
-    id: string,
-    avatar: { buffer: Buffer; mimetype: string },
-  ) {
+  async updateAvatar(id: string, avatar: { buffer: Buffer; mimetype: string }) {
     this.logger.log(`Updating user avatar ${id}`);
 
     const avatarUrl = await this.storageService.uploadPublicFile({
@@ -121,12 +129,21 @@ export class UsersService {
   async deleteAvatar(id: string) {
     this.logger.log(`Deleting user avatar ${id}`);
     try {
-      const updated = await this.database.user.update({
-        where: { id },
-        data: { avatarUrl: null },
+      return await this.database.$transaction(async (tx) => {
+        const updated = await tx.user.update({
+          where: { id },
+          data: { avatarUrl: null },
+        });
+
+        await this.searchSyncService.enqueueUserUpsert(tx, {
+          id: updated.id,
+          name: updated.name,
+          handle: updated.handle,
+          bio: updated.bio,
+        });
+
+        return updated;
       });
-      await this.syncUserToSearch(updated);
-      return updated;
     } catch {
       this.logger.warn(`User not found: ${id}`);
       throw new NotFoundException('User not found');
@@ -136,90 +153,11 @@ export class UsersService {
   async delete(id: string) {
     this.logger.log(`Deleting user ${id}`);
     try {
-      const deleted = await this.database.user.delete({ where: { id } });
-      await this.removeUserFromSearch(id);
-      return deleted;
-    } catch {
-      this.logger.warn(`User not found: ${id}`);
-      throw new NotFoundException('User not found');
-    }
-  }
-
-  async createBio(id: string, payload: UpsertUserBioDto) {
-    this.logger.log(`Creating bio for user ${id}`);
-
-    const existing = await this.database.user.findUnique({
-      where: { id },
-      select: { id: true, bio: true },
-    });
-
-    if (!existing) {
-      this.logger.warn(`User not found: ${id}`);
-      throw new NotFoundException('User not found');
-    }
-
-    if (existing.bio) {
-      throw new BadRequestException('Bio already exists');
-    }
-
-    const updated = await this.database.user.update({
-      where: { id },
-      data: { bio: payload.bio },
-      select: { id: true, name: true, handle: true, bio: true },
-    });
-    await this.syncUserToSearch(updated);
-
-    return { userId: updated.id, bio: updated.bio };
-  }
-
-  async findBio(id: string) {
-    this.logger.log(`Finding bio for user ${id}`);
-
-    const user = await this.database.user.findFirst({
-      where: {
-        OR: [{ id }, { handle: id }],
-      },
-      select: { id: true, bio: true },
-    });
-
-    if (!user) {
-      this.logger.warn(`User not found: ${id}`);
-      throw new NotFoundException('User not found');
-    }
-
-    return { userId: user.id, bio: user.bio };
-  }
-
-  async updateBio(id: string, payload: UpsertUserBioDto) {
-    this.logger.log(`Updating bio for user ${id}`);
-
-    try {
-      const updated = await this.database.user.update({
-        where: { id },
-        data: { bio: payload.bio },
-        select: { id: true, name: true, handle: true, bio: true },
+      return await this.database.$transaction(async (tx) => {
+        const deleted = await tx.user.delete({ where: { id } });
+        await this.searchSyncService.enqueueUserDelete(tx, id);
+        return deleted;
       });
-      await this.syncUserToSearch(updated);
-
-      return { userId: updated.id, bio: updated.bio };
-    } catch {
-      this.logger.warn(`User not found: ${id}`);
-      throw new NotFoundException('User not found');
-    }
-  }
-
-  async deleteBio(id: string) {
-    this.logger.log(`Deleting bio for user ${id}`);
-
-    try {
-      const updated = await this.database.user.update({
-        where: { id },
-        data: { bio: null },
-        select: { id: true, name: true, handle: true, bio: true },
-      });
-      await this.syncUserToSearch(updated);
-
-      return { userId: updated.id, bio: updated.bio };
     } catch {
       this.logger.warn(`User not found: ${id}`);
       throw new NotFoundException('User not found');
@@ -244,6 +182,7 @@ export class UsersService {
         email: true,
         gender: true,
         avatarUrl: true,
+        bio: true,
         _count: {
           select: { followers: true, following: true },
         },
@@ -413,6 +352,7 @@ export class UsersService {
         email: user.email,
         gender: user.gender,
         avatarUrl: user.avatarUrl,
+        bio: user.bio,
         friendsCount,
         followersCount: user._count?.followers || 0,
         followingCount: user._count?.following || 0,
@@ -440,33 +380,5 @@ export class UsersService {
         totalPosts,
       },
     };
-  }
-
-  private async syncUserToSearch(
-    user: Pick<User, 'id' | 'name' | 'handle' | 'bio'>,
-  ) {
-    try {
-      await this.elasticsearchService.indexDocument(USERS_INDEX, user.id, {
-        id: user.id,
-        name: user.name,
-        handle: user.handle,
-        username: user.handle,
-        bio: user.bio,
-      });
-    } catch (error) {
-      this.logger.warn(
-        `User ${user.id} saved to database but failed to sync to Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
-    }
-  }
-
-  private async removeUserFromSearch(userId: string) {
-    try {
-      await this.elasticsearchService.deleteDocument(USERS_INDEX, userId);
-    } catch (error) {
-      this.logger.warn(
-        `User ${userId} deleted from database but failed to remove from Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
-    }
   }
 }

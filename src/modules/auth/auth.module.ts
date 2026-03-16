@@ -10,7 +10,7 @@ import { DatabaseModule } from 'src/database/database.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { GeoIpService } from './geo-ip.service';
-import { ElasticsearchModule } from '../elasticsearch/elasticsearch.module';
+import { SearchSyncModule } from '../search-sync/search-sync.module';
 
 @Module({
   imports: [
@@ -27,7 +27,7 @@ import { ElasticsearchModule } from '../elasticsearch/elasticsearch.module';
     ]),
     DatabaseModule,
     LoggerModule,
-    ElasticsearchModule,
+    SearchSyncModule,
   ],
   controllers: [AuthController],
   providers: [

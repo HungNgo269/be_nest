@@ -1,19 +1,21 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Client } from '@elastic/elasticsearch';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-
-type ElasticPayload = Record<string, unknown>;
-type ElasticSearchQuery = Record<string, unknown>;
+import {
+  SearchEnginePayload,
+  SearchEnginePort,
+  SearchEngineQuery,
+} from '../search/search-engine.port';
 
 const POSTS_INDEX = 'posts';
 const USERS_INDEX = 'users';
 
 @Injectable()
-export class ElasticsearchService implements OnModuleInit {
+export class ElasticsearchAdapter implements SearchEnginePort, OnModuleInit {
   private readonly client: Client;
 
   constructor(private readonly logger: MyLoggerService) {
-    this.logger.setContext(ElasticsearchService.name);
+    this.logger.setContext(ElasticsearchAdapter.name);
 
     const node = process.env.ELASTICSEARCH_NODE ?? 'http://localhost:9200';
     const username = process.env.ELASTICSEARCH_USERNAME;
@@ -52,13 +54,9 @@ export class ElasticsearchService implements OnModuleInit {
     });
   }
 
-  getClient(): Client {
-    return this.client;
-  }
-
   async search(
     index: string,
-    query: ElasticSearchQuery,
+    query: SearchEngineQuery,
     options?: { from?: number; size?: number },
   ) {
     try {
@@ -77,7 +75,7 @@ export class ElasticsearchService implements OnModuleInit {
     }
   }
 
-  async indexDocument(index: string, id: string, body: ElasticPayload) {
+  async indexDocument(index: string, id: string, body: SearchEnginePayload) {
     try {
       return await this.client.index({
         index,
@@ -110,7 +108,7 @@ export class ElasticsearchService implements OnModuleInit {
     }
   }
 
-  private async ensureIndex(index: string, body: ElasticPayload) {
+  private async ensureIndex(index: string, body: SearchEnginePayload) {
     try {
       const existsResponse = await this.client.indices.exists({ index });
       const exists =

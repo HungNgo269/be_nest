@@ -4,7 +4,7 @@ import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { PostsService } from './posts.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { StorageService } from '../storage/storage.service';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
+import { SearchSyncService } from '../search-sync/search-sync.service';
 
 describe('PostsService', () => {
   let service: PostsService;
@@ -19,6 +19,7 @@ describe('PostsService', () => {
     like: {
       findMany: jest.fn(),
     },
+    $transaction: jest.fn(),
   };
   const loggerMock = {
     setContext: jest.fn(),
@@ -28,13 +29,16 @@ describe('PostsService', () => {
   const storageMock = {
     uploadPublicFile: jest.fn(),
   };
-  const elasticsearchMock = {
-    indexDocument: jest.fn(),
-    deleteDocument: jest.fn(),
+  const searchSyncMock = {
+    enqueuePostUpsert: jest.fn(),
+    enqueuePostDelete: jest.fn(),
   };
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    databaseMock.$transaction.mockImplementation(async (callback) =>
+      callback(databaseMock),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PostsService,
@@ -51,8 +55,8 @@ describe('PostsService', () => {
           useValue: storageMock,
         },
         {
-          provide: ElasticsearchService,
-          useValue: elasticsearchMock,
+          provide: SearchSyncService,
+          useValue: searchSyncMock,
         },
         {
           provide: MyLoggerService,

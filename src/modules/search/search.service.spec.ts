@@ -3,8 +3,8 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { SEARCH_ENGINE_PORT } from 'src/infrastructure/search/search-engine.port';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
 import { SearchType } from './dto/search.dto';
 import { SearchService } from './search.service';
 
@@ -30,7 +30,7 @@ describe('SearchService', () => {
       providers: [
         SearchService,
         {
-          provide: ElasticsearchService,
+          provide: SEARCH_ENGINE_PORT,
           useValue: elasticsearchServiceMock,
         },
         {

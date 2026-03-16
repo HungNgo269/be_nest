@@ -11,9 +11,7 @@ import {
   UploadImageInput,
 } from './interface/post.interface';
 import { StorageService } from '../storage/storage.service';
-import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
-
-const POSTS_INDEX = 'posts';
+import { SearchSyncService } from '../search-sync/search-sync.service';
 
 @Injectable()
 export class PostsService {
@@ -21,7 +19,7 @@ export class PostsService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly storageService: StorageService,
-    private readonly elasticsearchService: ElasticsearchService,
+    private readonly searchSyncService: SearchSyncService,
     private readonly logger: MyLoggerService,
   ) {
     this.logger.setContext(PostsService.name);
@@ -30,14 +28,23 @@ export class PostsService {
   async create(postDto: CreatePostInput): Promise<Post> {
     const id = this.snowflake.generate().toString();
     this.logger.log(`Creating post ${id}`);
-    const created = await this.database.post.create({
-      data: {
-        id: id,
-        ...postDto,
-      },
-    });
+    const created = await this.database.$transaction(async (tx) => {
+      const post = await tx.post.create({
+        data: {
+          id: id,
+          ...postDto,
+        },
+      });
 
-    await this.syncPostToSearch(created);
+      await this.searchSyncService.enqueuePostUpsert(tx, {
+        id: post.id,
+        content: post.content,
+        authorId: post.authorId,
+        createdAt: post.createdAt,
+      });
+
+      return post;
+    });
     return created;
   }
 
@@ -181,47 +188,31 @@ export class PostsService {
   async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
     void requestUserId;
     this.logger.log(`Updating post ${id}`);
-    const updated = await this.database.post.update({
-      where: { id },
-      data: updatedPost,
-    });
+    const updated = await this.database.$transaction(async (tx) => {
+      const post = await tx.post.update({
+        where: { id },
+        data: updatedPost,
+      });
 
-    await this.syncPostToSearch(updated);
+      await this.searchSyncService.enqueuePostUpsert(tx, {
+        id: post.id,
+        content: post.content,
+        authorId: post.authorId,
+        createdAt: post.createdAt,
+      });
+
+      return post;
+    });
     return updated;
   }
 
   async delete(id: string, requestUserId: string) {
     void requestUserId;
     this.logger.log(`Deleting post ${id}`);
-    const deleted = await this.database.post.delete({ where: { id } });
-    await this.removePostFromSearch(id);
-    return deleted;
-  }
-
-  private async syncPostToSearch(post: Pick<Post, 'id' | 'content' | 'authorId' | 'createdAt'>) {
-    try {
-      await this.elasticsearchService.indexDocument(POSTS_INDEX, post.id, {
-        id: post.id,
-        content: post.content,
-        authorId: post.authorId,
-        author_id: post.authorId,
-        createdAt: post.createdAt.toISOString(),
-        created_at: post.createdAt.toISOString(),
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Post ${post.id} saved to database but failed to sync to Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
-    }
-  }
-
-  private async removePostFromSearch(postId: string) {
-    try {
-      await this.elasticsearchService.deleteDocument(POSTS_INDEX, postId);
-    } catch (error) {
-      this.logger.warn(
-        `Post ${postId} deleted from database but failed to remove from Elasticsearch: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
-    }
+    return this.database.$transaction(async (tx) => {
+      const deleted = await tx.post.delete({ where: { id } });
+      await this.searchSyncService.enqueuePostDelete(tx, id);
+      return deleted;
+    });
   }
 }

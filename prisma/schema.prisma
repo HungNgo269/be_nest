@@ -296,6 +296,27 @@ model Report {
   @@index([commentId])
 }
 
+model SearchOutbox {
+  id         String             @id @default(cuid())
+  entityType SearchEntityType
+  entityId   String
+  operation  SearchOperationType
+  payload    Json?
+  status     SearchOutboxStatus @default(PENDING)
+  attempts   Int                @default(0)
+  maxAttempts Int               @default(8)
+  nextRetryAt DateTime          @default(now())
+  lastError  String?
+  processedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextRetryAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
 enum Gender {
   MALE
   FEMALE
@@ -330,4 +351,20 @@ enum MessageType {
 enum AuthEvent {
   REGISTER
   LOGIN
+}
+
+enum SearchEntityType {
+  USER
+  POST
+}
+
+enum SearchOperationType {
+  UPSERT
+  DELETE
+}
+
+enum SearchOutboxStatus {
+  PENDING
+  PROCESSED
+  FAILED
 }
