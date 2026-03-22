@@ -2,6 +2,7 @@ import { Injectable, ForbiddenException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
+import { AUTH_COOKIE_REFRESH_TOKEN } from '../constants/auth.constants';
 
 @Injectable()
 export class RefreshTokenStrategy extends PassportStrategy(
@@ -15,7 +16,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
           let token = null;
           if (req && req.cookies) {
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            token = req.cookies['refreshToken'];
+            token = req.cookies[AUTH_COOKIE_REFRESH_TOKEN];
           }
           return token;
         },
@@ -27,7 +28,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
 
   validate(req: Request, payload: any) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const refreshToken = req.cookies['refreshToken'];
+    const refreshToken = req.cookies[AUTH_COOKIE_REFRESH_TOKEN];
     if (!refreshToken) throw new ForbiddenException('Refresh token malformed');
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return {

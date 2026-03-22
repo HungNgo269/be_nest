@@ -7,8 +7,10 @@ import {
   SearchEngineQuery,
 } from '../search/search-engine.port';
 
-const POSTS_INDEX = 'posts';
-const USERS_INDEX = 'users';
+import {
+  SEARCH_INDEX_POSTS,
+  SEARCH_INDEX_USERS,
+} from '../search/constants/search-index.constants';
 
 @Injectable()
 export class ElasticsearchAdapter implements SearchEnginePort, OnModuleInit {
@@ -28,7 +30,7 @@ export class ElasticsearchAdapter implements SearchEnginePort, OnModuleInit {
   }
 
   async onModuleInit() {
-    await this.ensureIndex(POSTS_INDEX, {
+    await this.ensureIndex(SEARCH_INDEX_POSTS, {
       mappings: {
         properties: {
           id: { type: 'keyword' },
@@ -41,7 +43,7 @@ export class ElasticsearchAdapter implements SearchEnginePort, OnModuleInit {
       },
     });
 
-    await this.ensureIndex(USERS_INDEX, {
+    await this.ensureIndex(SEARCH_INDEX_USERS, {
       mappings: {
         properties: {
           id: { type: 'keyword' },

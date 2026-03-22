@@ -1,10 +1,5 @@
 import * as argon2 from 'argon2';
-
-type Argon2Api = {
-  argon2id: number;
-  hash: (password: string, options?: { type?: number }) => Promise<string>;
-  verify: (digest: string, password: string) => Promise<boolean>;
-};
+import type { Argon2Api } from '../interface/argon2.interface';
 
 // Keep all argon2 typing in one place in case editor/type-service resolution
 // temporarily degrades and marks the imported symbol as an error type.

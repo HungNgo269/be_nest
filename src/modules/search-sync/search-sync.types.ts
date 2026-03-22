@@ -1,10 +1,11 @@
 import {
-  SearchEntityType,
-  SearchOperationType,
-  SearchOutboxStatus,
+  OutboxAggregateType,
+  OutboxEventType,
+  OutboxStatus,
+  OutboxTopic,
 } from '@prisma/client';
 
-export { SearchEntityType, SearchOperationType, SearchOutboxStatus };
+export { OutboxAggregateType, OutboxEventType, OutboxStatus, OutboxTopic };
 
 export type UserSearchDocument = {
   id: string;

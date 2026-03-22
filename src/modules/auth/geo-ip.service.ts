@@ -1,24 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { GeoIpPayload, ResolvedGeo } from './interface/geo-ip.interface';
 import { normalizeIpAddress } from './utils/ip.util';
-
-type GeoIpPayload = {
-  latitude?: string;
-  longitude?: string;
-  city?: string;
-  state_prov?: string;
-  country_code2?: string;
-  isp?: string;
-};
-
-export type ResolvedGeo = {
-  ipLat: Prisma.Decimal | null;
-  ipLng: Prisma.Decimal | null;
-  ipCity: string | null;
-  ipRegion: string | null;
-  ipCountry: string | null;
-  ipIsp: string | null;
-};
 
 @Injectable()
 export class GeoIpService {

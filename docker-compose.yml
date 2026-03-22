@@ -1,4 +1,4 @@
-name: fbclone-backend
+name: fbclone-infra
 
 services:
   es01:
@@ -83,37 +83,6 @@ services:
       - ./docker/elasticsearch/setup-indexes.sh:/scripts/setup-indexes.sh:ro
     entrypoint: ["sh", "/scripts/setup-indexes.sh"]
     restart: "no"
-    networks:
-      - fbclone-net
-
-  backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: fbclone-backend
-    env_file:
-      - ./.env
-      - ./.env.docker
-    environment:
-      NODE_ENV: production
-      PORT: 3001
-    command: sh -c "pnpm prisma migrate deploy && pnpm start:prod"
-    depends_on:
-      es-init:
-        condition: service_completed_successfully
-    ports:
-      - "3001:3001"
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "node -e \"require('http').get('http://127.0.0.1:3001/api/docs',(res)=>process.exit(res.statusCode<500?0:1)).on('error',()=>process.exit(1));\"",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 15
-      start_period: 35s
-    restart: unless-stopped
     networks:
       - fbclone-net
 

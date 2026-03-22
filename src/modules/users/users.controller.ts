@@ -33,13 +33,9 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import type { RequestWithUser } from '../auth/interface/request.interface';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
+import type { UploadedAvatarFile } from './interface/user-upload.interface';
 
 const MAX_AVATAR_SIZE_BYTES = 10 * 1024 * 1024;
-
-type UploadedAvatarFile = {
-  buffer: Buffer;
-  mimetype: string;
-};
 
 @ApiTags('Users')
 @SkipThrottle()
@@ -247,3 +243,4 @@ export class UsersController {
     return this.usersService.delete(id);
   }
 }
+

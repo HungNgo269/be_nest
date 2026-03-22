@@ -2,15 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
-
-type JwtPayload = {
-  userId: string;
-  email: string;
-};
+import { AUTH_COOKIE_ACCESS_TOKEN } from '../constants/auth.constants';
+import type { JwtPayload } from '../interface/request.interface';
 
 const cookieExtractor = (req: Request): string | null => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-  return req.cookies?.['accessToken'] || null;
+  return req.cookies?.[AUTH_COOKIE_ACCESS_TOKEN] || null;
 };
 
 @Injectable()

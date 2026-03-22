@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -13,21 +14,24 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { AuthService } from './auth.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import {
+  AUTH_COOKIE_ACCESS_TOKEN,
+  AUTH_COOKIE_REFRESH_TOKEN,
+  REFRESH_COOKIE_PATH,
+} from './constants/auth.constants';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-auth.guard';
 import type {
-  RequestWithUser,
   RequestWithRefreshToken,
+  RequestWithUser,
 } from './interface/request.interface';
-import { Throttle } from '@nestjs/throttler';
 import { extractClientIp } from './utils/ip.util';
-
-const REFRESH_COOKIE_PATH = '/api/auth/refresh';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -48,32 +52,29 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const user = await this.authService.register(dto, {
+    const result = await this.authService.register(dto, {
       ip: extractClientIp(req),
+      userAgent: req.headers['user-agent'],
     });
-    const tokens = await this.authService.getTokens(user.id, user.email);
-    const userAgent = req.headers['user-agent'];
-    await this.authService.addRefreshTokenInDb(
-      user.id,
-      tokens.refreshToken,
-      userAgent ?? '',
-    );
 
     const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie('accessToken', tokens.accessToken, {
+    res.cookie(AUTH_COOKIE_ACCESS_TOKEN, result.tokens.accessToken, {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'strict',
     });
 
-    res.cookie('refreshToken', tokens.refreshToken, {
+    res.cookie(AUTH_COOKIE_REFRESH_TOKEN, result.tokens.refreshToken, {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'strict',
       path: REFRESH_COOKIE_PATH,
     });
 
-    return { message: 'Registered and logged in', user };
+    return {
+      message: 'Registered and logged in. Please verify your email.',
+      user: result.user,
+    };
   }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
@@ -85,31 +86,41 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const user = await this.authService.login(dto, {
+    const result = await this.authService.login(dto, {
       ip: extractClientIp(req),
+      userAgent: req.headers['user-agent'],
     });
-    const tokens = await this.authService.getTokens(user.id, user.email);
-    const userAgent = req.headers['user-agent'];
-    await this.authService.addRefreshTokenInDb(
-      user.id,
-      tokens.refreshToken,
-      userAgent ?? '',
-    );
+
     const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie('accessToken', tokens.accessToken, {
+    res.cookie(AUTH_COOKIE_ACCESS_TOKEN, result.tokens.accessToken, {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'strict',
     });
 
-    res.cookie('refreshToken', tokens.refreshToken, {
+    res.cookie(AUTH_COOKIE_REFRESH_TOKEN, result.tokens.refreshToken, {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'strict',
       path: REFRESH_COOKIE_PATH,
     });
-    return { message: 'Logged in', user };
+
+    return {
+      message: result.otpTriggered
+        ? 'Logged in. New IP detected, OTP email sent.'
+        : 'Logged in',
+      user: result.user,
+      otpTriggered: result.otpTriggered,
+    };
   }
+
+  @ApiOperation({ summary: 'Verify email with JWT token' })
+  @ApiResponse({ status: 200, description: 'Email verification successful' })
+  @Get('verify-email')
+  async verifyEmail(@Query('token') token: string) {
+    return this.authService.verifyEmailToken(token);
+  }
+
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'User logout' })
@@ -120,7 +131,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const user = req.user;
-    const rawRefreshToken: unknown = req.cookies?.['refreshToken'];
+    const rawRefreshToken: unknown = req.cookies?.[AUTH_COOKIE_REFRESH_TOKEN];
     const refreshToken =
       typeof rawRefreshToken === 'string' ? rawRefreshToken : undefined;
 
@@ -136,12 +147,12 @@ export class AuthController {
       await this.authService.removeRefreshTokenInDb(user.userId);
     }
 
-    res.clearCookie('accessToken', {
+    res.clearCookie(AUTH_COOKIE_ACCESS_TOKEN, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
     });
-    res.clearCookie('refreshToken', {
+    res.clearCookie(AUTH_COOKIE_REFRESH_TOKEN, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
@@ -149,6 +160,7 @@ export class AuthController {
     });
     return { message: 'Logged out successfully' };
   }
+
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(RefreshTokenGuard)
   @ApiOperation({ summary: 'Refresh access token' })
@@ -163,14 +175,14 @@ export class AuthController {
     const tokens = await this.authService.refreshTokens(userId, refreshToken);
 
     const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie('accessToken', tokens.accessToken, {
+    res.cookie(AUTH_COOKIE_ACCESS_TOKEN, tokens.accessToken, {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'strict',
     });
 
     if (tokens.refreshToken) {
-      res.cookie('refreshToken', tokens.refreshToken, {
+      res.cookie(AUTH_COOKIE_REFRESH_TOKEN, tokens.refreshToken, {
         httpOnly: true,
         secure: isProduction,
         sameSite: 'strict',

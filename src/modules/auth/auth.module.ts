@@ -11,6 +11,7 @@ import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { GeoIpService } from './geo-ip.service';
 import { SearchSyncModule } from '../search-sync/search-sync.module';
+import { InfrastructureOutboxModule } from 'src/infrastructure/outbox/outbox.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { SearchSyncModule } from '../search-sync/search-sync.module';
     DatabaseModule,
     LoggerModule,
     SearchSyncModule,
+    InfrastructureOutboxModule,
   ],
   controllers: [AuthController],
   providers: [

@@ -23,6 +23,8 @@ import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { InfrastructureElasticsearchModule } from 'src/infrastructure/elasticSearch/elasticsearch.module';
 import { SearchModule } from './search/search.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { InfrastructureOutboxModule } from 'src/infrastructure/outbox/outbox.module';
 
 @Module({
   imports: [
@@ -36,6 +38,7 @@ import { SearchModule } from './search/search.module';
       { name: 'short', ttl: 1000, limit: 3 },
       { name: 'long', ttl: 60000, limit: 100 },
     ]),
+    ScheduleModule.forRoot(),
     LoggerModule,
     AuthModule,
     StorageModule,
@@ -47,6 +50,7 @@ import { SearchModule } from './search/search.module';
     ReportsModule,
     NotificationsModule,
     InfrastructureElasticsearchModule,
+    InfrastructureOutboxModule,
     SearchModule,
   ],
   controllers: [AppController],

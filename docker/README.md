@@ -1,8 +1,7 @@
-# Backend Docker Setup (Backend + Elasticsearch 2-node)
+# Docker Setup (Elasticsearch 2-node)
 
 ## Kien truc
 
-- `backend`: NestJS tai `http://localhost:3001`
 - `es01`, `es02`: cum Elasticsearch 2 node
 - `es-init`: tao index `users`, `posts` va ep shard layout
 - `kibana` (tuy chon, profile `observability`): `http://localhost:5601`
@@ -30,23 +29,15 @@ E:\DUAN\fbClone\backend
 ## Buoc 1: tai image thu cong truoc (khong auto)
 
 ```bash
-docker pull node:22-bookworm-slim
-docker pull docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+docker pull docker.elastic.co/elasticsearch/elasticsearch:9.3.1
 docker pull curlimages/curl:8.12.1
-docker pull docker.elastic.co/kibana/kibana:8.17.3
+docker pull docker.elastic.co/kibana/kibana:9.3.1
 ```
 
-## Buoc 2: build image backend
-
-```bash
-docker compose build backend --pull=false
-```
-
-## Buoc 3: chay stack backend + elastic
+## Buoc 2: chay stack Elasticsearch
 
 ```bash
 docker compose up -d es01 es02 es-init
-docker compose up -d backend
 ```
 
 Chay them Kibana (tuy chon):
@@ -75,12 +66,4 @@ Luu y: recreate index se xoa du lieu da index trong Elasticsearch.
 ```bash
 docker compose down
 docker compose down -v
-```
-
-## Frontend
-
-Frontend da tach thanh compose rieng o:
-
-```bash
-E:\DUAN\fbClone\frontend\docker-compose.yml
 ```

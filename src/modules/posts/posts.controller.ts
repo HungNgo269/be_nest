@@ -23,18 +23,12 @@ import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
 import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
 import type { RequestWithUser } from '../auth/interface/request.interface';
-import type { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   MAX_POST_MEDIA_FILES,
   MAX_POST_MEDIA_SIZE_BYTES,
 } from './constants/posts-upload.constants';
-
-type MaybeAuthRequest = Request & { user?: { userId: string } };
-type UploadedImageFile = {
-  buffer: Buffer;
-  mimetype: string;
-};
+import type { MaybeAuthRequest, UploadedImageFile } from './interface/post-request.interface';
 
 @ApiTags('Posts')
 @SkipThrottle()
@@ -167,3 +161,4 @@ export class PostsController {
     return this.postsService.delete(id, req.user.userId);
   }
 }
+

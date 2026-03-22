@@ -5,36 +5,14 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { SEARCH_ENGINE_PORT } from 'src/infrastructure/search/search-engine.port';
+import { SEARCH_INDEX_POSTS, SEARCH_INDEX_USERS } from 'src/infrastructure/search/constants/search-index.constants';
 import type { SearchEnginePort } from 'src/infrastructure/search/search-engine.port';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { IndexPostDto } from './dto/index-post.dto';
 import { IndexUserDto } from './dto/index-user.dto';
 import { SearchDto, SearchType } from './dto/search.dto';
+import type { ElasticSearchBody, SearchHitsResponse } from './interface/search-response.interface';
 
-type ElasticSearchHit = {
-  _id?: string;
-  _score?: number;
-  _source?: Record<string, unknown>;
-};
-
-type ElasticSearchBody = {
-  hits?: {
-    total?: number | { value?: number };
-    hits?: ElasticSearchHit[];
-  };
-  took?: number;
-};
-
-type SearchHitsResponse = {
-  hits: Array<Record<string, unknown> & { id: string; score: number }>;
-  total: number;
-  page: number;
-  limit: number;
-  took_ms: number;
-};
-
-const POSTS_INDEX = 'posts';
-const USERS_INDEX = 'users';
 const POST_SEARCH_FIELDS = ['content^4'];
 const USER_SEARCH_FIELDS = ['name^6', 'handle^4', 'username^4', 'bio'];
 
@@ -79,7 +57,7 @@ export class SearchService {
 
     try {
       const response = await this.searchEngine.search(
-        POSTS_INDEX,
+        SEARCH_INDEX_POSTS,
         {
           multi_match: {
             query,
@@ -110,7 +88,7 @@ export class SearchService {
 
     try {
       const response = await this.searchEngine.search(
-        USERS_INDEX,
+        SEARCH_INDEX_USERS,
         {
           multi_match: {
             query,
@@ -164,10 +142,10 @@ export class SearchService {
     };
 
     try {
-      await this.searchEngine.indexDocument(POSTS_INDEX, payload.id, document);
+      await this.searchEngine.indexDocument(SEARCH_INDEX_POSTS, payload.id, document);
       return {
         indexed: true,
-        index: POSTS_INDEX,
+        index: SEARCH_INDEX_POSTS,
         id: payload.id,
       };
     } catch (error) {
@@ -189,10 +167,10 @@ export class SearchService {
     };
 
     try {
-      await this.searchEngine.indexDocument(USERS_INDEX, payload.id, document);
+      await this.searchEngine.indexDocument(SEARCH_INDEX_USERS, payload.id, document);
       return {
         indexed: true,
-        index: USERS_INDEX,
+        index: SEARCH_INDEX_USERS,
         id: payload.id,
       };
     } catch (error) {
@@ -246,3 +224,5 @@ export class SearchService {
     return response as ElasticSearchBody;
   }
 }
+
+

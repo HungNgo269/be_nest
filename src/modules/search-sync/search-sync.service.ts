@@ -1,21 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { SearchOutboxEventWriter } from './interface/search-sync.interface';
 import {
+  OutboxAggregateType,
+  OutboxEventType,
+  OutboxTopic,
   PostOutboxPayload,
   PostSearchDocument,
-  SearchEntityType,
-  SearchOperationType,
   UserOutboxPayload,
   UserSearchDocument,
 } from './search-sync.types';
 
-type SearchOutboxWriter = {
-  searchOutbox: Pick<Prisma.TransactionClient['searchOutbox'], 'create'>;
-};
-
 @Injectable()
 export class SearchSyncService {
-  async enqueueUserUpsert(tx: SearchOutboxWriter, user: UserSearchDocument) {
+  async enqueueUserUpsert(
+    tx: SearchOutboxEventWriter,
+    user: UserSearchDocument,
+  ) {
     const payload: Prisma.InputJsonObject & UserOutboxPayload = {
       id: user.id,
       name: user.name,
@@ -24,27 +25,32 @@ export class SearchSyncService {
       bio: user.bio ?? null,
     };
 
-    await tx.searchOutbox.create({
+    await tx.outboxEvent.create({
       data: {
-        entityType: SearchEntityType.USER,
-        entityId: user.id,
-        operation: SearchOperationType.UPSERT,
+        topic: OutboxTopic.SEARCH,
+        eventType: OutboxEventType.SEARCH_USER_UPSERT,
+        aggregateType: OutboxAggregateType.USER,
+        aggregateId: user.id,
         payload,
       },
     });
   }
 
-  async enqueueUserDelete(tx: SearchOutboxWriter, userId: string) {
-    await tx.searchOutbox.create({
+  async enqueueUserDelete(tx: SearchOutboxEventWriter, userId: string) {
+    await tx.outboxEvent.create({
       data: {
-        entityType: SearchEntityType.USER,
-        entityId: userId,
-        operation: SearchOperationType.DELETE,
+        topic: OutboxTopic.SEARCH,
+        eventType: OutboxEventType.SEARCH_USER_DELETE,
+        aggregateType: OutboxAggregateType.USER,
+        aggregateId: userId,
       },
     });
   }
 
-  async enqueuePostUpsert(tx: SearchOutboxWriter, post: PostSearchDocument) {
+  async enqueuePostUpsert(
+    tx: SearchOutboxEventWriter,
+    post: PostSearchDocument,
+  ) {
     const timestamp = post.createdAt.toISOString();
     const payload: Prisma.InputJsonObject & PostOutboxPayload = {
       id: post.id,
@@ -55,22 +61,24 @@ export class SearchSyncService {
       created_at: timestamp,
     };
 
-    await tx.searchOutbox.create({
+    await tx.outboxEvent.create({
       data: {
-        entityType: SearchEntityType.POST,
-        entityId: post.id,
-        operation: SearchOperationType.UPSERT,
+        topic: OutboxTopic.SEARCH,
+        eventType: OutboxEventType.SEARCH_POST_UPSERT,
+        aggregateType: OutboxAggregateType.POST,
+        aggregateId: post.id,
         payload,
       },
     });
   }
 
-  async enqueuePostDelete(tx: SearchOutboxWriter, postId: string) {
-    await tx.searchOutbox.create({
+  async enqueuePostDelete(tx: SearchOutboxEventWriter, postId: string) {
+    await tx.outboxEvent.create({
       data: {
-        entityType: SearchEntityType.POST,
-        entityId: postId,
-        operation: SearchOperationType.DELETE,
+        topic: OutboxTopic.SEARCH,
+        eventType: OutboxEventType.SEARCH_POST_DELETE,
+        aggregateType: OutboxAggregateType.POST,
+        aggregateId: postId,
       },
     });
   }

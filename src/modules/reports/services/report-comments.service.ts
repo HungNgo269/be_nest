@@ -2,44 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-
-type ReportRecord = {
-  id: string;
-  reporterId: string;
-  postId: string | null;
-  commentId: string | null;
-  text: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
-type CommentReportUpsertArgs = {
-  where: {
-    reporterId_commentId: {
-      reporterId: string;
-      commentId: string;
-    };
-  };
-  create: {
-    id: string;
-    reporterId: string;
-    commentId: string;
-    text: string | null;
-  };
-  update: {
-    text: string | null;
-  };
-};
-
-type ReportDelegate = {
-  upsert(args: CommentReportUpsertArgs): Promise<ReportRecord>;
-};
-
-type CreateCommentReportInput = {
-  reporterId: string;
-  commentId: string;
-  text?: string;
-};
+import type {
+  CommentReportDelegate,
+  CreateCommentReportInput,
+  ReportRecord,
+} from '../interface/report-services.interface';
 
 @Injectable()
 export class ReportCommentsService {
@@ -72,7 +39,7 @@ export class ReportCommentsService {
     );
 
     const reportDelegate = (
-      this.database as unknown as { report: ReportDelegate }
+      this.database as unknown as { report: CommentReportDelegate }
     ).report;
 
     return reportDelegate.upsert({
@@ -92,3 +59,4 @@ export class ReportCommentsService {
     });
   }
 }
+

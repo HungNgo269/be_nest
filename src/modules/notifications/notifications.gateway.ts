@@ -12,11 +12,7 @@ import {
   NOTIFICATION_SOCKET_NAMESPACE,
   NOTIFICATION_USER_ROOM_PREFIX,
 } from './constants/notifications-socket.constants';
-
-type SocketJwtPayload = {
-  userId: string;
-  email: string;
-};
+import type { SocketJwtPayload } from './interface/notifications-socket.interface';
 
 const buildUserRoom = (userId: string) =>
   `${NOTIFICATION_USER_ROOM_PREFIX}${userId}`;
@@ -110,3 +106,4 @@ export class NotificationsGateway implements OnGatewayConnection {
     return cookies.accessToken ?? null;
   }
 }
+

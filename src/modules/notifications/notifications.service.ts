@@ -10,15 +10,7 @@ import type {
 import { NotificationsCacheService } from './notifications.cache.service';
 import { DEFAULT_BUCKET_REFERENCE } from './constants/notifications-cache.constants';
 import { NotificationsGateway } from './notifications.gateway';
-
-type BucketAggregate = {
-  type: NotificationType;
-  referenceId: string | null;
-  latestAt: string;
-  latestActorId: string | null;
-  unreadEvents: number;
-  actorIds: Set<string>;
-};
+import type { BucketAggregate } from './interface/notifications-service.interface';
 
 @Injectable()
 export class NotificationsService {
@@ -252,3 +244,4 @@ export class NotificationsService {
     return `${type}:${ref}`;
   }
 }
+

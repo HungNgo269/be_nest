@@ -16,6 +16,7 @@ model User {
   handle        String?                      @unique
   email         String                       @unique
   password      String
+  emailVerifiedAt DateTime?
   bio           String?
   bioEmbedding  Unsupported("vector(1024)")?
   gender        Gender
@@ -296,24 +297,25 @@ model Report {
   @@index([commentId])
 }
 
-model SearchOutbox {
-  id         String             @id @default(cuid())
-  entityType SearchEntityType
-  entityId   String
-  operation  SearchOperationType
-  payload    Json?
-  status     SearchOutboxStatus @default(PENDING)
-  attempts   Int                @default(0)
-  maxAttempts Int               @default(8)
-  nextRetryAt DateTime          @default(now())
-  lastError  String?
-  processedAt DateTime?
+model OutboxEvent {
+  id            String            @id @default(cuid())
+  topic         OutboxTopic
+  eventType     OutboxEventType
+  aggregateType OutboxAggregateType?
+  aggregateId   String?
+  payload       Json?
+  status        OutboxStatus      @default(PENDING)
+  attempts      Int               @default(0)
+  maxAttempts   Int               @default(8)
+  nextRetryAt   DateTime          @default(now())
+  lastError     String?
+  processedAt   DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([status, nextRetryAt])
-  @@index([entityType, entityId])
+  @@index([topic, status, nextRetryAt])
+  @@index([aggregateType, aggregateId])
   @@index([createdAt])
 }
 
@@ -353,18 +355,31 @@ enum AuthEvent {
   LOGIN
 }
 
-enum SearchEntityType {
+enum OutboxTopic {
+  SEARCH
+  EMAIL
+}
+
+enum OutboxEventType {
+  SEARCH_USER_UPSERT
+  SEARCH_USER_DELETE
+  SEARCH_POST_UPSERT
+  SEARCH_POST_DELETE
+  EMAIL_RESET_PASSWORD
+  EMAIL_FORGOT_PASSWORD
+  EMAIL_NEW_IP_LOGIN_ALERT
+  EMAIL_LOGIN_OTP
+  EMAIL_REGISTER_OTP
+}
+
+enum OutboxAggregateType {
   USER
   POST
 }
 
-enum SearchOperationType {
-  UPSERT
-  DELETE
-}
-
-enum SearchOutboxStatus {
+enum OutboxStatus {
   PENDING
   PROCESSED
   FAILED
 }
+

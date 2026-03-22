@@ -17,20 +17,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
-import type { Request } from 'express';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { ListConversationMessagesQueryDto } from './dto/list-conversation-messages-query.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { MessagesService } from './messages.service';
 import { Authenticated } from 'src/common/decorators/authenticated.decorator';
 import { OwnerProtected } from 'src/common/decorators/owner-protected.decorator';
-
-type AuthenticatedRequest = Request & {
-  user: {
-    id: string;
-    email: string;
-  };
-};
+import type { AuthenticatedRequest } from './interface/request.interface';
 
 @ApiTags('Messages')
 @Authenticated()
@@ -111,3 +104,4 @@ export class MessagesController {
     return this.MessagesService.remove(id, req.user.id);
   }
 }
+

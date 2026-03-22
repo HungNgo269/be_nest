@@ -8,6 +8,7 @@ import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { GeoIpService } from './geo-ip.service';
 import { SearchSyncService } from '../search-sync/search-sync.service';
+import { OutboxPublisher } from 'src/infrastructure/outbox/publisher/outbox.publisher';
 
 jest.mock('argon2', () => ({
   verify: jest.fn(),
@@ -26,6 +27,7 @@ describe('AuthService', () => {
     },
     loginLog: {
       create: jest.fn(),
+      findFirst: jest.fn(),
     },
     refreshToken: {
       findMany: jest.fn(),
@@ -38,6 +40,7 @@ describe('AuthService', () => {
   const jwtMock = {
     signAsync: jest.fn(),
     decode: jest.fn(),
+    verifyAsync: jest.fn(),
   };
   const loggerMock = {
     setContext: jest.fn(),
@@ -51,12 +54,18 @@ describe('AuthService', () => {
   const searchSyncMock = {
     enqueueUserUpsert: jest.fn(),
   };
+  const outboxPublisherMock = {
+    enqueueRegisterVerificationEmail: jest.fn(),
+    enqueueLoginOtpEmail: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
     databaseMock.$transaction.mockImplementation(async (callback) =>
       callback(databaseMock),
     );
+    jwtMock.signAsync.mockResolvedValue('token');
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -66,6 +75,7 @@ describe('AuthService', () => {
         { provide: MyLoggerService, useValue: loggerMock },
         { provide: GeoIpService, useValue: geoIpServiceMock },
         { provide: SearchSyncService, useValue: searchSyncMock },
+        { provide: OutboxPublisher, useValue: outboxPublisherMock },
       ],
     }).compile();
 
@@ -81,6 +91,7 @@ describe('AuthService', () => {
       id: 'u1',
       email: 'john@example.com',
       password: 'hashed',
+      emailVerifiedAt: new Date(),
     });
     (argon2.verify as jest.Mock).mockResolvedValueOnce(false);
 
@@ -114,11 +125,21 @@ describe('AuthService', () => {
     databaseMock.user.findUnique
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null);
-    (argon2.hash as jest.Mock).mockResolvedValueOnce('hashed-pass');
+    (argon2.hash as jest.Mock).mockResolvedValue('hashed-pass');
     databaseMock.user.create.mockResolvedValueOnce({
       id: '1',
       email: 'Nguyễn.Văn@example.com',
       handle: 'nguyenvan',
+      password: 'hashed-pass',
+      name: 'Any Name',
+      gender: 'MALE',
+      bio: null,
+      avatarUrl: null,
+      latitude: null,
+      longitude: null,
+      emailVerifiedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
 
     await service.register({
@@ -142,11 +163,21 @@ describe('AuthService', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'u-existing', handle: 'john' })
       .mockResolvedValueOnce(null);
-    (argon2.hash as jest.Mock).mockResolvedValueOnce('hashed-pass');
+    (argon2.hash as jest.Mock).mockResolvedValue('hashed-pass');
     databaseMock.user.create.mockResolvedValueOnce({
       id: '1',
       email: 'john@example.com',
       handle: 'john1',
+      password: 'hashed-pass',
+      name: 'John Name',
+      gender: 'MALE',
+      bio: null,
+      avatarUrl: null,
+      latitude: null,
+      longitude: null,
+      emailVerifiedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
 
     await service.register({
