@@ -108,8 +108,7 @@ export class LikesService {
     return like;
   }
 
-  async update(id: string, requestUserId: string, updatedLike: UpdateLikeDto) {
-    void requestUserId;
+  async update(id: string, updatedLike: UpdateLikeDto) {
     this.logger.log(`Updating like ${id}`);
     const existingLike = await this.database.like.findUnique({ where: { id } });
     if (!existingLike) {
@@ -145,8 +144,7 @@ export class LikesService {
     });
   }
 
-  async delete(id: string, requestUserId: string) {
-    void requestUserId;
+  async delete(id: string) {
     this.logger.log(`Deleting like ${id}`);
     const existingLike = await this.database.like.findUnique({ where: { id } });
     if (!existingLike) {

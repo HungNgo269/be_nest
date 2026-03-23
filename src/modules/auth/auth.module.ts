@@ -12,6 +12,9 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { GeoIpService } from './geo-ip.service';
 import { SearchSyncModule } from '../search-sync/search-sync.module';
 import { InfrastructureOutboxModule } from 'src/infrastructure/outbox/outbox.module';
+import { AuthAuditService } from './auth-audit.service';
+import { AuthTokenService } from './auth-token.service';
+import { AuthVerificationService } from './auth-verification.service';
 
 @Module({
   imports: [
@@ -34,6 +37,9 @@ import { InfrastructureOutboxModule } from 'src/infrastructure/outbox/outbox.mod
   controllers: [AuthController],
   providers: [
     AuthService,
+    AuthAuditService,
+    AuthTokenService,
+    AuthVerificationService,
     GeoIpService,
     JwtStrategy,
     JwtAuthGuard,

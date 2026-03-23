@@ -4,80 +4,39 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomInt } from 'node:crypto';
-import type { AuthEvent, Prisma } from '@prisma/client';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { OutboxPublisher } from 'src/infrastructure/outbox/publisher/outbox.publisher';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { SearchSyncService } from '../search-sync/search-sync.service';
-import {
-  ACCESS_TOKEN_EXPIRES_IN,
-  EMAIL_VERIFICATION_EXPIRES_IN,
-  EMAIL_VERIFICATION_PURPOSE,
-  OTP_MAX_EXCLUSIVE,
-  OTP_MIN_VALUE,
-  REFRESH_TOKEN_EXPIRES_DAYS,
-  REFRESH_TOKEN_EXPIRES_IN,
-  REFRESH_TOKEN_RENEW_THRESHOLD_MS,
-  UNKNOWN_DEVICE,
-} from './constants/auth.constants';
+import { OTP_MAX_EXCLUSIVE, OTP_MIN_VALUE } from './constants/auth.constants';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { GeoIpService } from './geo-ip.service';
 import { buildUniqueHandle } from './helpers/handle.helper';
 import type {
   AuthMetadata,
   AuthSessionResult,
-  EmailVerificationTokenPayload,
 } from './interface/auth-session.interface';
 import { normalizeIpAddress } from './utils/ip.util';
+import { AuthAuditService } from './auth-audit.service';
+import { AuthTokenService } from './auth-token.service';
+import { AuthVerificationService } from './auth-verification.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly database: DatabaseService,
-    private readonly jwtService: JwtService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
-    private readonly geoIpService: GeoIpService,
     private readonly searchSyncService: SearchSyncService,
     private readonly outboxPublisher: OutboxPublisher,
+    private readonly authAuditService: AuthAuditService,
+    private readonly authTokenService: AuthTokenService,
+    private readonly authVerificationService: AuthVerificationService,
   ) {
     this.logger.setContext(AuthService.name);
-  }
-
-  private async logAuthEvent(
-    userId: string,
-    event: AuthEvent,
-    metadata?: AuthMetadata,
-  ) {
-    const ipAddress = normalizeIpAddress(metadata?.ip);
-    const geo = await this.geoIpService.resolveGeoFromIp(ipAddress);
-
-    try {
-      await this.database.loginLog.create({
-        data: {
-          userId,
-          event,
-          ipAddress,
-          ipLat: geo?.ipLat ?? null,
-          ipLng: geo?.ipLng ?? null,
-          ipCity: geo?.ipCity ?? null,
-          ipRegion: geo?.ipRegion ?? null,
-          ipCountry: geo?.ipCountry ?? null,
-          ipIsp: geo?.ipIsp ?? null,
-        },
-      });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Unknown login log error';
-      this.logger.warn(
-        `Failed to write auth log for user ${userId}: ${message}`,
-      );
-    }
   }
 
   private sanitizeUser<T extends { password: string }>(user: T) {
@@ -86,46 +45,8 @@ export class AuthService {
     return safeUser;
   }
 
-  private async createEmailVerificationToken(userId: string, email: string) {
-    return this.jwtService.signAsync(
-      {
-        userId,
-        email,
-        purpose: EMAIL_VERIFICATION_PURPOSE,
-      },
-      {
-        secret:
-          process.env.JWT_EMAIL_VERIFICATION_SECRET ??
-          (process.env.JWT_ACCESS_SECRET as string),
-        expiresIn: EMAIL_VERIFICATION_EXPIRES_IN,
-      },
-    );
-  }
-
   private generateOtpCode() {
     return String(randomInt(OTP_MIN_VALUE, OTP_MAX_EXCLUSIVE));
-  }
-
-  private async addRefreshTokenInTx(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    refreshToken: string,
-    userAgent: string,
-  ) {
-    const hashedRefreshToken = await argon2.hash(refreshToken, {
-      type: argon2.argon2id,
-    });
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRES_DAYS);
-
-    await tx.refreshToken.create({
-      data: {
-        userId,
-        token: hashedRefreshToken,
-        expiresAt,
-        deviceInfo: userAgent || UNKNOWN_DEVICE,
-      },
-    });
   }
 
   async register(
@@ -157,11 +78,12 @@ export class AuthService {
       ),
     );
 
-    const verificationToken = await this.createEmailVerificationToken(
-      id,
-      email,
-    );
-    const tokens = await this.getTokens(id, email);
+    const verificationToken =
+      await this.authVerificationService.createEmailVerificationToken(
+        id,
+        email,
+      );
+    const tokens = await this.authTokenService.issueTokens(id, email);
 
     const createdUser = await this.database.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -188,7 +110,7 @@ export class AuthService {
         verificationToken,
       );
 
-      await this.addRefreshTokenInTx(
+      await this.authTokenService.storeRefreshToken(
         tx,
         user.id,
         tokens.refreshToken,
@@ -198,7 +120,11 @@ export class AuthService {
       return user;
     });
 
-    await this.logAuthEvent(createdUser.id, 'REGISTER', authMetadata);
+    await this.authAuditService.logAuthEvent(
+      createdUser.id,
+      'REGISTER',
+      authMetadata,
+    );
 
     return {
       user: this.sanitizeUser(createdUser),
@@ -252,10 +178,10 @@ export class AuthService {
     const shouldSendOtp = Boolean(currentIp && lastIp && currentIp !== lastIp);
     const otpCode = shouldSendOtp ? this.generateOtpCode() : null;
 
-    const tokens = await this.getTokens(user.id, user.email);
+    const tokens = await this.authTokenService.issueTokens(user.id, user.email);
 
     await this.database.$transaction(async (tx) => {
-      await this.addRefreshTokenInTx(
+      await this.authTokenService.storeRefreshToken(
         tx,
         user.id,
         tokens.refreshToken,
@@ -273,7 +199,7 @@ export class AuthService {
       }
     });
 
-    await this.logAuthEvent(user.id, 'LOGIN', authMetadata);
+    await this.authAuditService.logAuthEvent(user.id, 'LOGIN', authMetadata);
 
     return {
       user: this.sanitizeUser(user),
@@ -283,54 +209,7 @@ export class AuthService {
   }
 
   async verifyEmailToken(token: string) {
-    if (!token) {
-      throw new BadRequestException('Verification token is required');
-    }
-
-    try {
-      const payload =
-        await this.jwtService.verifyAsync<EmailVerificationTokenPayload>(
-          token,
-          {
-            secret:
-              process.env.JWT_EMAIL_VERIFICATION_SECRET ??
-              (process.env.JWT_ACCESS_SECRET as string),
-          },
-        );
-
-      if (payload.purpose !== EMAIL_VERIFICATION_PURPOSE) {
-        throw new BadRequestException('Invalid verification token');
-      }
-
-      const user = await this.database.user.findUnique({
-        where: {
-          id: payload.userId,
-        },
-      });
-
-      if (!user || user.email !== payload.email) {
-        throw new BadRequestException('Invalid verification token');
-      }
-
-      if (!user.emailVerifiedAt) {
-        await this.database.user.update({
-          where: { id: user.id },
-          data: {
-            emailVerifiedAt: new Date(),
-          },
-        });
-      }
-
-      return {
-        message: 'Email verified successfully',
-      };
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-
-      throw new BadRequestException('Invalid or expired verification token');
-    }
+    return this.authVerificationService.verifyEmailToken(token);
   }
 
   async logout(credentials: LoginDto) {
@@ -370,27 +249,7 @@ export class AuthService {
   }
 
   async getTokens(userId: string, email: string) {
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(
-        { userId, email },
-        {
-          secret: process.env.JWT_ACCESS_SECRET as string,
-          expiresIn: ACCESS_TOKEN_EXPIRES_IN,
-        },
-      ),
-      this.jwtService.signAsync(
-        { userId, email },
-        {
-          secret: process.env.JWT_REFRESH_SECRET as string,
-          expiresIn: REFRESH_TOKEN_EXPIRES_IN,
-        },
-      ),
-    ]);
-
-    return {
-      accessToken,
-      refreshToken,
-    };
+    return this.authTokenService.issueTokens(userId, email);
   }
 
   async addRefreshTokenInDb(
@@ -398,115 +257,30 @@ export class AuthService {
     refreshToken: string,
     userAgent: string,
   ) {
-    const hashedRefreshToken = await argon2.hash(refreshToken, {
-      type: argon2.argon2id,
-    });
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRES_DAYS);
-    await this.database.refreshToken.create({
-      data: {
-        userId: userId,
-        token: hashedRefreshToken,
-        expiresAt: expiresAt,
-        deviceInfo: userAgent || UNKNOWN_DEVICE,
-      },
-    });
+    await this.authTokenService.storeRefreshToken(
+      this.database,
+      userId,
+      refreshToken,
+      userAgent,
+    );
   }
 
   async removeRefreshTokenInDb(userId: string) {
-    await this.database.refreshToken.deleteMany({
-      where: { userId },
-    });
+    await this.authTokenService.removeAllRefreshTokens(userId);
   }
 
   async removeSpecificRefreshToken(tokenId: string) {
-    await this.database.refreshToken.delete({
-      where: { id: tokenId },
-    });
+    await this.authTokenService.removeSpecificRefreshToken(tokenId);
   }
 
   async findRefreshTokenId(
     userId: string,
     refreshToken: string,
   ): Promise<string | null> {
-    const tokensStored = await this.database.refreshToken.findMany({
-      where: { userId },
-    });
-
-    if (!tokensStored.length) return null;
-
-    const matchedToken = await Promise.any(
-      tokensStored.map(async (tokenStored) => {
-        const isValid = await argon2.verify(tokenStored.token, refreshToken);
-        if (isValid) return tokenStored;
-        throw new Error();
-      }),
-    ).catch(() => null);
-
-    return matchedToken?.id || null;
+    return this.authTokenService.findRefreshTokenId(userId, refreshToken);
   }
 
   async refreshTokens(userId: string, refreshToken: string) {
-    const user = await this.database.user.findUnique({
-      where: { id: userId },
-    });
-    if (!user) throw new ForbiddenException('Access Denied');
-
-    const tokensStored = await this.database.refreshToken.findMany({
-      where: { userId },
-    });
-
-    if (!tokensStored.length) throw new ForbiddenException('Access Denied');
-
-    const matchedToken = await Promise.any(
-      tokensStored.map(async (tokenStored) => {
-        const isValid = await argon2.verify(tokenStored.token, refreshToken);
-        if (isValid) return tokenStored;
-        throw new Error();
-      }),
-    ).catch(() => null);
-
-    if (!matchedToken) throw new ForbiddenException('Access Denied');
-
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      const decoded = this.jwtService.decode(refreshToken);
-
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-      if (!decoded || (decoded.exp && decoded.exp * 1000 < Date.now())) {
-        throw new ForbiddenException('Refresh token expired');
-      }
-    } catch (error) {
-      if (error instanceof ForbiddenException) throw error;
-      throw new ForbiddenException('Invalid refresh token');
-    }
-
-    const now = new Date();
-    const expiresIn = matchedToken.expiresAt.getTime() - now.getTime();
-
-    if (expiresIn < REFRESH_TOKEN_RENEW_THRESHOLD_MS) {
-      await this.database.refreshToken.delete({
-        where: { id: matchedToken.id },
-      });
-
-      const tokens = await this.getTokens(user.id, user.email);
-      await this.addRefreshTokenInDb(
-        user.id,
-        tokens.refreshToken,
-        matchedToken.deviceInfo ?? UNKNOWN_DEVICE,
-      );
-      return tokens;
-    }
-
-    const payload = { userId: user.id, email: user.email };
-    const accessToken = await this.jwtService.signAsync(payload, {
-      secret: process.env.JWT_ACCESS_SECRET as string,
-      expiresIn: ACCESS_TOKEN_EXPIRES_IN,
-    });
-
-    return {
-      accessToken,
-      refreshToken: null,
-    };
+    return this.authTokenService.refreshTokens(userId, refreshToken);
   }
 }

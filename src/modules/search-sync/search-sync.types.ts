@@ -33,7 +33,5 @@ export type PostOutboxPayload = {
   id: string;
   content: string;
   authorId: string;
-  author_id: string;
   createdAt: string;
-  created_at: string;
 };

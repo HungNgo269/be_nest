@@ -36,9 +36,7 @@ export class ElasticsearchAdapter implements SearchEnginePort, OnModuleInit {
           id: { type: 'keyword' },
           content: { type: 'text' },
           authorId: { type: 'keyword' },
-          author_id: { type: 'keyword' },
           createdAt: { type: 'date' },
-          created_at: { type: 'date' },
         },
       },
     });

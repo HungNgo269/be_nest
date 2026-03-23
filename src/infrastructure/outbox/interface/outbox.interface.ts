@@ -16,9 +16,7 @@ export type PostOutboxPayload = Record<string, unknown> & {
   id: string;
   content: string;
   authorId: string;
-  author_id: string;
   createdAt: string;
-  created_at: string;
 };
 
 export interface EmailRegisterPayload {

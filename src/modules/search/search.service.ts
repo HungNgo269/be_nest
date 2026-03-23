@@ -5,13 +5,19 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { SEARCH_ENGINE_PORT } from 'src/infrastructure/search/search-engine.port';
-import { SEARCH_INDEX_POSTS, SEARCH_INDEX_USERS } from 'src/infrastructure/search/constants/search-index.constants';
+import {
+  SEARCH_INDEX_POSTS,
+  SEARCH_INDEX_USERS,
+} from 'src/infrastructure/search/constants/search-index.constants';
 import type { SearchEnginePort } from 'src/infrastructure/search/search-engine.port';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { IndexPostDto } from './dto/index-post.dto';
 import { IndexUserDto } from './dto/index-user.dto';
 import { SearchDto, SearchType } from './dto/search.dto';
-import type { ElasticSearchBody, SearchHitsResponse } from './interface/search-response.interface';
+import type {
+  ElasticSearchBody,
+  SearchHitsResponse,
+} from './interface/search-response.interface';
 
 const POST_SEARCH_FIELDS = ['content^4'];
 const USER_SEARCH_FIELDS = ['name^6', 'handle^4', 'username^4', 'bio'];
@@ -136,13 +142,15 @@ export class SearchService {
       title: payload.title,
       content: payload.content,
       authorId: payload.authorId,
-      author_id: payload.authorId,
       createdAt,
-      created_at: createdAt,
     };
 
     try {
-      await this.searchEngine.indexDocument(SEARCH_INDEX_POSTS, payload.id, document);
+      await this.searchEngine.indexDocument(
+        SEARCH_INDEX_POSTS,
+        payload.id,
+        document,
+      );
       return {
         indexed: true,
         index: SEARCH_INDEX_POSTS,
@@ -167,7 +175,11 @@ export class SearchService {
     };
 
     try {
-      await this.searchEngine.indexDocument(SEARCH_INDEX_USERS, payload.id, document);
+      await this.searchEngine.indexDocument(
+        SEARCH_INDEX_USERS,
+        payload.id,
+        document,
+      );
       return {
         indexed: true,
         index: SEARCH_INDEX_USERS,
@@ -224,5 +236,3 @@ export class SearchService {
     return response as ElasticSearchBody;
   }
 }
-
-

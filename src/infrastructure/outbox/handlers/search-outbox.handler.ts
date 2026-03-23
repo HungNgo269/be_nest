@@ -118,17 +118,13 @@ export class SearchOutboxHandler implements OutboxTopicHandler {
     const id = payload.id;
     const content = payload.content;
     const authorId = payload.authorId;
-    const author_id = payload.author_id;
     const createdAt = payload.createdAt;
-    const created_at = payload.created_at;
 
     if (
       typeof id !== 'string' ||
       typeof content !== 'string' ||
       typeof authorId !== 'string' ||
-      typeof author_id !== 'string' ||
-      typeof createdAt !== 'string' ||
-      typeof created_at !== 'string'
+      typeof createdAt !== 'string'
     ) {
       throw new Error(`Invalid post payload in outbox event ${eventId}`);
     }
@@ -137,9 +133,7 @@ export class SearchOutboxHandler implements OutboxTopicHandler {
       id,
       content,
       authorId,
-      author_id,
       createdAt,
-      created_at,
     };
   }
 
