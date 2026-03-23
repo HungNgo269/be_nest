@@ -241,7 +241,6 @@ describe('SearchService', () => {
         title: 'hey',
         content: 'hello',
         authorId: 'user_1',
-        author_id: 'user_1',
       }),
     );
     expect(result).toEqual({

@@ -104,11 +104,11 @@ export class CommentsController {
   @ApiResponse({ status: 200, description: 'Comment updated' })
   @Patch(':id')
   update(
-    @Req() req: RequestWithUser,
+    @Req() _req: RequestWithUser,
     @Param('id') id: string,
     @Body() updateCommentDto: UpdateCommentDto,
   ) {
-    return this.commentsService.update(id, req.user.userId, updateCommentDto);
+    return this.commentsService.update(id, updateCommentDto);
   }
 
   @Authenticated()
@@ -116,7 +116,7 @@ export class CommentsController {
   @ApiOperation({ summary: 'Delete comment' })
   @ApiResponse({ status: 200, description: 'Comment deleted' })
   @Delete(':id')
-  delete(@Req() req: RequestWithUser, @Param('id') id: string) {
-    return this.commentsService.delete(id, req.user.userId);
+  delete(@Req() _req: RequestWithUser, @Param('id') id: string) {
+    return this.commentsService.delete(id);
   }
 }

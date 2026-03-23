@@ -127,12 +127,7 @@ export class CommentsService {
     return comment;
   }
 
-  async update(
-    id: string,
-    requestUserId: string,
-    updatedComment: UpdateCommentDto,
-  ) {
-    void requestUserId;
+  async update(id: string, updatedComment: UpdateCommentDto) {
     this.logger.log(`Updating comment ${id}`);
     const existingComment = await this.database.comment.findUnique({
       where: { id },
@@ -155,8 +150,7 @@ export class CommentsService {
     });
   }
 
-  async delete(id: string, requestUserId: string) {
-    void requestUserId;
+  async delete(id: string) {
     this.logger.log(`Deleting comment ${id}`);
 
     return this.database.comment.delete({ where: { id } });

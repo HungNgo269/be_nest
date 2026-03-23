@@ -185,8 +185,7 @@ export class PostsService {
     };
   }
 
-  async update(id: string, requestUserId: string, updatedPost: UpdatePostDto) {
-    void requestUserId;
+  async update(id: string, updatedPost: UpdatePostDto) {
     this.logger.log(`Updating post ${id}`);
     const updated = await this.database.$transaction(async (tx) => {
       const post = await tx.post.update({
@@ -206,8 +205,7 @@ export class PostsService {
     return updated;
   }
 
-  async delete(id: string, requestUserId: string) {
-    void requestUserId;
+  async delete(id: string) {
     this.logger.log(`Deleting post ${id}`);
     return this.database.$transaction(async (tx) => {
       const deleted = await tx.post.delete({ where: { id } });

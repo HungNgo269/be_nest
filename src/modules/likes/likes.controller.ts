@@ -72,11 +72,11 @@ export class LikesController {
   @ApiResponse({ status: 200, description: 'Like updated' })
   @Patch(':id')
   update(
-    @Req() req: RequestWithUser,
+    @Req() _req: RequestWithUser,
     @Param('id') id: string,
     @Body() updateLikeDto: UpdateLikeDto,
   ) {
-    return this.likesService.update(id, req.user.userId, updateLikeDto);
+    return this.likesService.update(id, updateLikeDto);
   }
 
   @Authenticated()
@@ -92,7 +92,7 @@ export class LikesController {
   @ApiOperation({ summary: 'Delete like' })
   @ApiResponse({ status: 200, description: 'Like deleted' })
   @Delete(':id')
-  delete(@Req() req: RequestWithUser, @Param('id') id: string) {
-    return this.likesService.delete(id, req.user.userId);
+  delete(@Req() _req: RequestWithUser, @Param('id') id: string) {
+    return this.likesService.delete(id);
   }
 }

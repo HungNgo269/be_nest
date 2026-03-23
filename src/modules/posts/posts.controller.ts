@@ -28,7 +28,10 @@ import {
   MAX_POST_MEDIA_FILES,
   MAX_POST_MEDIA_SIZE_BYTES,
 } from './constants/posts-upload.constants';
-import type { MaybeAuthRequest, UploadedImageFile } from './interface/post-request.interface';
+import type {
+  MaybeAuthRequest,
+  UploadedImageFile,
+} from './interface/post-request.interface';
 
 @ApiTags('Posts')
 @SkipThrottle()
@@ -145,11 +148,11 @@ export class PostsController {
   @ApiResponse({ status: 200, description: 'Post updated' })
   @Patch(':id')
   update(
-    @Req() req: RequestWithUser,
+    @Req() _req: RequestWithUser,
     @Param('id') id: string,
     @Body() updatePostDto: UpdatePostDto,
   ) {
-    return this.postsService.update(id, req.user.userId, updatePostDto);
+    return this.postsService.update(id, updatePostDto);
   }
 
   @Authenticated()
@@ -157,8 +160,7 @@ export class PostsController {
   @ApiOperation({ summary: 'Delete post' })
   @ApiResponse({ status: 200, description: 'Post deleted' })
   @Delete(':id')
-  delete(@Req() req: RequestWithUser, @Param('id') id: string) {
-    return this.postsService.delete(id, req.user.userId);
+  delete(@Req() _req: RequestWithUser, @Param('id') id: string) {
+    return this.postsService.delete(id);
   }
 }
-

@@ -51,14 +51,11 @@ export class SearchSyncService {
     tx: SearchOutboxEventWriter,
     post: PostSearchDocument,
   ) {
-    const timestamp = post.createdAt.toISOString();
     const payload: Prisma.InputJsonObject & PostOutboxPayload = {
       id: post.id,
       content: post.content,
       authorId: post.authorId,
-      author_id: post.authorId,
-      createdAt: timestamp,
-      created_at: timestamp,
+      createdAt: post.createdAt.toISOString(),
     };
 
     await tx.outboxEvent.create({
