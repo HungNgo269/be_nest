@@ -22,14 +22,15 @@ describe('NodemailerMailAdapter', () => {
   };
 
   const originalAppUrl = process.env.APP_URL;
+  const originalApiBaseUrl = process.env.API_BASE_URL;
+  const originalPublicApiBaseUrl = process.env.PUBLIC_API_BASE_URL;
   const originalMailFrom = process.env.MAIL_FROM;
+  const originalSmtpPort = process.env.SMTP_PORT;
+  const originalSmtpUser = process.env.SMTP_USER;
+  const originalSmtpPass = process.env.SMTP_PASS;
+  const originalPort = process.env.PORT;
 
-  beforeEach(async () => {
-    jest.clearAllMocks();
-    (nodemailer.createTransport as jest.Mock).mockReturnValue({
-      sendMail: mockSendMail,
-    });
-
+  const createService = async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NodemailerMailAdapter,
@@ -37,7 +38,21 @@ describe('NodemailerMailAdapter', () => {
       ],
     }).compile();
 
-    service = module.get<NodemailerMailAdapter>(NodemailerMailAdapter);
+    return module.get<NodemailerMailAdapter>(NodemailerMailAdapter);
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    (nodemailer.createTransport as jest.Mock).mockReturnValue({
+      sendMail: mockSendMail,
+    });
+
+    process.env.SMTP_PORT = '465';
+    process.env.SMTP_USER = 'smtp-user@example.com';
+    process.env.SMTP_PASS = 'app password with spaces';
+    process.env.PORT = '3001';
+
+    service = await createService();
     process.env.MAIL_FROM = 'noreply@example.com';
   });
 
@@ -48,10 +63,46 @@ describe('NodemailerMailAdapter', () => {
       process.env.APP_URL = originalAppUrl;
     }
 
+    if (originalApiBaseUrl === undefined) {
+      delete process.env.API_BASE_URL;
+    } else {
+      process.env.API_BASE_URL = originalApiBaseUrl;
+    }
+
+    if (originalPublicApiBaseUrl === undefined) {
+      delete process.env.PUBLIC_API_BASE_URL;
+    } else {
+      process.env.PUBLIC_API_BASE_URL = originalPublicApiBaseUrl;
+    }
+
     if (originalMailFrom === undefined) {
       delete process.env.MAIL_FROM;
     } else {
       process.env.MAIL_FROM = originalMailFrom;
+    }
+
+    if (originalSmtpPort === undefined) {
+      delete process.env.SMTP_PORT;
+    } else {
+      process.env.SMTP_PORT = originalSmtpPort;
+    }
+
+    if (originalSmtpUser === undefined) {
+      delete process.env.SMTP_USER;
+    } else {
+      process.env.SMTP_USER = originalSmtpUser;
+    }
+
+    if (originalSmtpPass === undefined) {
+      delete process.env.SMTP_PASS;
+    } else {
+      process.env.SMTP_PASS = originalSmtpPass;
+    }
+
+    if (originalPort === undefined) {
+      delete process.env.PORT;
+    } else {
+      process.env.PORT = originalPort;
     }
   });
 
@@ -59,8 +110,9 @@ describe('NodemailerMailAdapter', () => {
     expect(service).toBeDefined();
   });
 
-  it('builds verification link from APP_URL without trailing slash', async () => {
-    process.env.APP_URL = 'https://example.com';
+  it('builds verification link from API_BASE_URL without trailing slash', async () => {
+    process.env.API_BASE_URL = 'https://api.example.com/api';
+    service = await createService();
 
     await service.sendRegisterVerificationEmail({
       email: 'john@example.com',
@@ -70,14 +122,15 @@ describe('NodemailerMailAdapter', () => {
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         html: expect.stringContaining(
-          'https://example.com/api/auth/verify-email?token=abc123',
+          'https://api.example.com/api/auth/verify-email?token=abc123',
         ),
       }),
     );
   });
 
-  it('normalizes APP_URL when trailing slash is present', async () => {
-    process.env.APP_URL = 'https://example.com/';
+  it('normalizes API_BASE_URL when trailing slash is present', async () => {
+    process.env.API_BASE_URL = 'https://api.example.com/api/';
+    service = await createService();
 
     await service.sendRegisterVerificationEmail({
       email: 'john@example.com',
@@ -87,14 +140,17 @@ describe('NodemailerMailAdapter', () => {
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         html: expect.stringContaining(
-          'https://example.com/api/auth/verify-email?token=abc123',
+          'https://api.example.com/api/auth/verify-email?token=abc123',
         ),
       }),
     );
   });
 
-  it('falls back to localhost when APP_URL is not set', async () => {
+  it('falls back to backend API origin when API_BASE_URL is not set', async () => {
     delete process.env.APP_URL;
+    delete process.env.API_BASE_URL;
+    delete process.env.PUBLIC_API_BASE_URL;
+    service = await createService();
 
     await service.sendRegisterVerificationEmail({
       email: 'john@example.com',
@@ -120,7 +176,7 @@ describe('NodemailerMailAdapter', () => {
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'john@example.com',
-        subject: 'Ma OTP xac nhan dang nhap',
+        subject: 'Your login verification code',
         html: expect.stringContaining('123456'),
       }),
     );
@@ -129,5 +185,59 @@ describe('NodemailerMailAdapter', () => {
   it('creates the nodemailer transporter', () => {
     const createTransportMock = nodemailer.createTransport as jest.Mock;
     expect(createTransportMock).toHaveBeenCalledTimes(1);
+    expect(createTransportMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        port: 465,
+        secure: true,
+        auth: {
+          user: 'smtp-user@example.com',
+          pass: 'apppasswordwithspaces',
+        },
+      }),
+    );
+  });
+
+  it('sends register code email with otp content', async () => {
+    await service.sendRegisterCodeEmail({
+      email: 'john@example.com',
+      otp: '654321',
+    });
+
+    expect(mockSendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'john@example.com',
+        subject: 'Your sign-up verification code',
+        html: expect.stringContaining('654321'),
+      }),
+    );
+  });
+
+  it('uses STARTTLS style transport when SMTP_PORT is not 465', async () => {
+    process.env.SMTP_PORT = '587';
+    await createService();
+
+    expect(nodemailer.createTransport).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        port: 587,
+        secure: false,
+      }),
+    );
+  });
+
+  it('falls back to SMTP_USER when MAIL_FROM is missing', async () => {
+    delete process.env.MAIL_FROM;
+    service = await createService();
+
+    await service.sendLoginOtpEmail({
+      email: 'john@example.com',
+      otp: '123456',
+      ipAddress: null,
+    });
+
+    expect(mockSendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        from: 'smtp-user@example.com',
+      }),
+    );
   });
 });

@@ -6,6 +6,7 @@ import { MyLoggerService } from 'src/my-logger/my-logger.service';
 describe('AuthController', () => {
   let controller: AuthController;
   const authServiceMock = {
+    requestRegisterEmailCode: jest.fn(),
     register: jest.fn(),
     login: jest.fn(),
     logout: jest.fn(),

@@ -3,6 +3,7 @@ import {
   IsEnum,
   IsNotEmpty,
   IsString,
+  Length,
   MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -32,4 +33,22 @@ export class RegisterDto {
     minLength: 6,
   })
   password: string;
+
+  @IsString()
+  @Length(6, 6, { message: 'Verification code must be 6 characters' })
+  @ApiProperty({
+    example: '123456',
+    description: 'Email verification code sent before registration',
+    minLength: 6,
+    maxLength: 6,
+  })
+  emailVerificationCode: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @ApiProperty({
+    example: 'jwt-verification-token',
+    description: 'Short-lived verification token returned by request-code API',
+  })
+  emailVerificationToken: string;
 }

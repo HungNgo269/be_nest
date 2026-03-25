@@ -23,6 +23,7 @@ import {
   REFRESH_COOKIE_PATH,
 } from './constants/auth.constants';
 import { LoginDto } from './dto/login.dto';
+import { RequestRegisterCodeDto } from './dto/request-register-code.dto';
 import { RegisterDto } from './dto/register.dto';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -44,35 +45,28 @@ export class AuthController {
   }
 
   @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @ApiOperation({ summary: 'Send register email verification code' })
+  @ApiResponse({ status: 200, description: 'Register code sent' })
+  @Post('register/request-code')
+  async requestRegisterCode(@Body() dto: RequestRegisterCodeDto) {
+    return this.authService.requestRegisterEmailCode(dto);
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @ApiOperation({ summary: 'User register' })
   @ApiResponse({ status: 201, description: 'Register successful' })
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.register(dto, {
       ip: extractClientIp(req),
       userAgent: req.headers['user-agent'],
     });
 
-    const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie(AUTH_COOKIE_ACCESS_TOKEN, result.tokens.accessToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'strict',
-    });
-
-    res.cookie(AUTH_COOKIE_REFRESH_TOKEN, result.tokens.refreshToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'strict',
-      path: REFRESH_COOKIE_PATH,
-    });
-
     return {
-      message: 'Registered and logged in. Please verify your email.',
+      message: 'Registered successfully. Please sign in.',
       user: result.user,
     };
   }

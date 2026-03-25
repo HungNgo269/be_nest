@@ -11,9 +11,15 @@ export type LoginOtpEmailPayload = {
   ipAddress: string | null;
 };
 
+export type RegisterCodeEmailPayload = {
+  email: string;
+  otp: string;
+};
+
 export interface MailPort {
   sendRegisterVerificationEmail(
     payload: RegisterVerificationEmailPayload,
   ): Promise<void>;
+  sendRegisterCodeEmail(payload: RegisterCodeEmailPayload): Promise<void>;
   sendLoginOtpEmail(payload: LoginOtpEmailPayload): Promise<void>;
 }

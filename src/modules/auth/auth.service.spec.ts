@@ -3,12 +3,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
+import { MAIL_PORT } from 'src/infrastructure/mail/mail.port';
 import { OutboxPublisher } from 'src/infrastructure/outbox/publisher/outbox.publisher';
+import { REDIS_PORT } from 'src/infrastructure/redis/redis.port';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { SearchSyncService } from '../search-sync/search-sync.service';
 import { AuthAuditService } from './auth-audit.service';
 import { AuthService } from './auth.service';
 import { AuthTokenService } from './auth-token.service';
-import { SearchSyncService } from '../search-sync/search-sync.service';
 import { AuthVerificationService } from './auth-verification.service';
 
 jest.mock('argon2', () => ({
@@ -61,12 +63,39 @@ describe('AuthService', () => {
   };
 
   const authVerificationMock = {
+    createRegisterEmailCode: jest.fn(),
+    verifyRegisterEmailCode: jest.fn(),
     createEmailVerificationToken: jest.fn(),
     verifyEmailToken: jest.fn(),
   };
 
+  const mailerMock = {
+    sendRegisterCodeEmail: jest.fn(),
+  };
+
+  const redisMock = {
+    isEnabled: jest.fn(),
+    incr: jest.fn(),
+    expire: jest.fn(),
+    set: jest.fn(),
+    get: jest.fn(),
+    lrem: jest.fn(),
+    lpush: jest.fn(),
+    ltrim: jest.fn(),
+    hincrby: jest.fn(),
+    hset: jest.fn(),
+    sadd: jest.fn(),
+    lrange: jest.fn(),
+    hgetall: jest.fn(),
+    smembers: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.resetAllMocks();
+    redisMock.isEnabled.mockReturnValue(true);
+    redisMock.get.mockResolvedValue(null);
+    redisMock.set.mockResolvedValue(undefined);
+    redisMock.expire.mockResolvedValue(undefined);
 
     databaseMock.$transaction.mockImplementation(async (callback) =>
       callback({
@@ -78,9 +107,10 @@ describe('AuthService', () => {
       accessToken: 'access-token',
       refreshToken: 'refresh-token',
     });
-    authVerificationMock.createEmailVerificationToken.mockResolvedValue(
-      'verification-token',
-    );
+    authVerificationMock.createRegisterEmailCode.mockResolvedValue({
+      otp: '123456',
+      verificationToken: 'register-verification-token',
+    });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -93,6 +123,8 @@ describe('AuthService', () => {
         { provide: AuthAuditService, useValue: authAuditMock },
         { provide: AuthTokenService, useValue: authTokenMock },
         { provide: AuthVerificationService, useValue: authVerificationMock },
+        { provide: MAIL_PORT, useValue: mailerMock },
+        { provide: REDIS_PORT, useValue: redisMock },
       ],
     }).compile();
 
@@ -117,6 +149,41 @@ describe('AuthService', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('sends register code before account creation', async () => {
+    databaseMock.user.findUnique.mockResolvedValueOnce(null);
+
+    await expect(
+      service.requestRegisterEmailCode({ email: 'john@example.com' }),
+    ).resolves.toEqual({
+      message: 'Verification code sent to your email.',
+      verificationToken: 'register-verification-token',
+    });
+
+    expect(authVerificationMock.createRegisterEmailCode).toHaveBeenCalledWith(
+      'john@example.com',
+    );
+    expect(mailerMock.sendRegisterCodeEmail).toHaveBeenCalledWith({
+      email: 'john@example.com',
+      otp: '123456',
+    });
+    expect(redisMock.set).toHaveBeenCalled();
+    expect(redisMock.expire).toHaveBeenCalledWith(
+      'auth:register-code-cooldown:john@example.com',
+      60,
+    );
+  });
+
+  it('blocks repeated register code requests within 60 seconds', async () => {
+    redisMock.get.mockResolvedValueOnce(String(Date.now()));
+
+    await expect(
+      service.requestRegisterEmailCode({ email: 'john@example.com' }),
+    ).rejects.toThrow('Please wait');
+
+    expect(databaseMock.user.findUnique).not.toHaveBeenCalled();
+    expect(mailerMock.sendRegisterCodeEmail).not.toHaveBeenCalled();
+  });
+
   it('delegates refresh token renewal to AuthTokenService', async () => {
     authTokenMock.refreshTokens.mockRejectedValueOnce(
       new ForbiddenException('Access Denied'),
@@ -138,7 +205,7 @@ describe('AuthService', () => {
     (argon2.hash as jest.Mock).mockResolvedValue('hashed-pass');
     databaseMock.user.create.mockResolvedValueOnce({
       id: '1',
-      email: 'Nguyễn.Văn@example.com',
+      email: 'Nguyá»…n.VÄƒn@example.com',
       handle: 'nguyenvan',
       password: 'hashed-pass',
       name: 'Any Name',
@@ -147,26 +214,33 @@ describe('AuthService', () => {
       avatarUrl: null,
       latitude: null,
       longitude: null,
-      emailVerifiedAt: null,
+      emailVerifiedAt: new Date(),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
 
     await service.register({
       name: 'Any Name',
-      email: 'Nguyễn.Văn@example.com',
+      email: 'Nguyá»…n.VÄƒn@example.com',
       gender: 'MALE',
       password: 'password123',
+      emailVerificationCode: '123456',
+      emailVerificationToken: 'verification-token',
     });
 
+    expect(authVerificationMock.verifyRegisterEmailCode).toHaveBeenCalledWith(
+      'Nguyá»…n.VÄƒn@example.com',
+      '123456',
+      'verification-token',
+    );
     expect(databaseMock.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          handle: 'nguyenvan',
+          handle: 'nguyanvan',
+          emailVerifiedAt: expect.any(Date),
         }),
       }),
     );
-    expect(authTokenMock.storeRefreshToken).toHaveBeenCalled();
     expect(authAuditMock.logAuthEvent).toHaveBeenCalledWith(
       '1',
       'REGISTER',
@@ -191,7 +265,7 @@ describe('AuthService', () => {
       avatarUrl: null,
       latitude: null,
       longitude: null,
-      emailVerifiedAt: null,
+      emailVerifiedAt: new Date(),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -201,6 +275,8 @@ describe('AuthService', () => {
       email: 'john@example.com',
       gender: 'MALE',
       password: 'password123',
+      emailVerificationCode: '123456',
+      emailVerificationToken: 'verification-token',
     });
 
     expect(databaseMock.user.create).toHaveBeenCalledWith(

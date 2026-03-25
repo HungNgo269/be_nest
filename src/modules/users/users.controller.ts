@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UnauthorizedException,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -69,37 +70,6 @@ export class UsersController {
   @ApiResponse({ status: 200, description: 'Return current user profile' })
   findMe(@Req() req: RequestWithUser) {
     return this.usersService.findOne(req.user.userId);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Get('me/profile')
-  @ApiOperation({ summary: 'Get current user profile with paginated posts' })
-  @ApiQuery({
-    name: 'page',
-    required: false,
-    description: 'Page number (default 1)',
-  })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    description: 'Page size (default 5, max 20)',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Return current user profile and paginated posts',
-  })
-  findMyProfile(
-    @Req() req: RequestWithUser,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const parsedPage = Number.parseInt(page ?? '1', 10);
-    const parsedLimit = Number.parseInt(limit ?? '5', 10);
-    return this.usersService.findProfileWithPosts(req.user.userId, {
-      page: Number.isFinite(parsedPage) ? parsedPage : 1,
-      limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
-      viewerId: req.user.userId,
-    });
   }
 
   @UseGuards(JwtAuthGuard)
@@ -181,7 +151,7 @@ export class UsersController {
     return this.usersService.findOne(id);
   }
 
-  @Get(':id/profile')
+  @Get(':profileKey/profile')
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Get user profile with paginated posts' })
   @ApiQuery({
@@ -200,13 +170,20 @@ export class UsersController {
   })
   findUserProfile(
     @Req() req: RequestWithUser,
-    @Param('id') id: string,
+    @Param('profileKey') profileKey: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
+    const resolvedProfileKey =
+      profileKey === 'me' ? req.user?.userId : profileKey;
+
+    if (!resolvedProfileKey) {
+      throw new UnauthorizedException('Authentication required');
+    }
+
     const parsedPage = Number.parseInt(page ?? '1', 10);
     const parsedLimit = Number.parseInt(limit ?? '5', 10);
-    return this.usersService.findProfileWithPosts(id, {
+    return this.usersService.findProfileWithPosts(resolvedProfileKey, {
       page: Number.isFinite(parsedPage) ? parsedPage : 1,
       limit: Number.isFinite(parsedLimit) ? parsedLimit : 5,
       viewerId: req.user?.userId,
@@ -243,4 +220,3 @@ export class UsersController {
     return this.usersService.delete(id);
   }
 }
-

@@ -34,3 +34,9 @@ export interface EmailVerificationTokenPayload {
   email: string;
   purpose: string;
 }
+
+export interface RegisterEmailCodeTokenPayload {
+  email: string;
+  otp: string;
+  purpose: string;
+}
