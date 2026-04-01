@@ -80,30 +80,29 @@ export class NotificationsGateway implements OnGatewayConnection {
   }
 
   private extractAccessToken(client: Socket): string | null {
-    const handshakeAuth: unknown = client.handshake.auth;
-    if (handshakeAuth && typeof handshakeAuth === 'object') {
-      const tokenValue = (handshakeAuth as { token?: unknown }).token;
-      if (typeof tokenValue === 'string' && tokenValue.trim().length > 0) {
-        return tokenValue;
+    const { token } = (client.handshake.auth ?? {}) as { token?: unknown };
+    if (typeof token === 'string' && token.trim()) {
+      return token;
+    }
+
+    return this.extractCookie(client.handshake.headers.cookie, 'accessToken');
+  }
+
+  private extractCookie(
+    cookieHeader: string | undefined,
+    name: string,
+  ): string | null {
+    if (!cookieHeader) return null;
+
+    for (const part of cookieHeader.split(';')) {
+      const eqIdx = part.indexOf('=');
+      if (eqIdx === -1) continue;
+
+      const key = part.slice(0, eqIdx).trim();
+      if (key === name) {
+        return decodeURIComponent(part.slice(eqIdx + 1).trim()) || null;
       }
     }
-
-    const cookieHeader = client.handshake.headers.cookie;
-    if (!cookieHeader) {
-      return null;
-    }
-
-    const cookies = cookieHeader
-      .split(';')
-      .reduce<Record<string, string>>((acc, part) => {
-        const [rawKey, ...rawValue] = part.trim().split('=');
-        if (!rawKey) {
-          return acc;
-        }
-        acc[rawKey] = decodeURIComponent(rawValue.join('=') ?? '');
-        return acc;
-      }, {});
-    return cookies.accessToken ?? null;
+    return null;
   }
 }
-

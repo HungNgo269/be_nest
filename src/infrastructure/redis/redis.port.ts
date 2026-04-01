@@ -3,6 +3,7 @@ export const REDIS_PORT = Symbol('REDIS_PORT');
 export interface RedisPort {
   isEnabled(): boolean;
   incr(key: string): Promise<number | null>;
+  del(...keys: string[]): Promise<number>;
   expire(key: string, ttlSeconds: number): Promise<void>;
   set(key: string, value: string | number): Promise<void>;
   get<T>(key: string): Promise<T | null>;

@@ -4,9 +4,7 @@ import { InfrastructureElasticsearchModule } from 'src/infrastructure/elasticSea
 import { InfrastructureMailModule } from 'src/infrastructure/mail/mail.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { EmailOutboxHandler } from './handlers/email-outbox.handler';
-import {
-  OUTBOX_TOPIC_HANDLERS,
-} from './handlers/outbox-topic-handler.interface';
+import { OUTBOX_TOPIC_HANDLERS } from './handlers/outbox-topic-handler.interface';
 import { SearchOutboxHandler } from './handlers/search-outbox.handler';
 import { OutboxScheduler } from './outbox.scheduler';
 import { OutboxProcessor } from './processor/outbox.processor';

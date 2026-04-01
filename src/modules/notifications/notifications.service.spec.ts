@@ -38,6 +38,7 @@ describe('NotificationsService', () => {
     incrementUnread: jest.fn(),
     getUnreadCount: jest.fn(),
     setUnreadCount: jest.fn(),
+    clearBuckets: jest.fn(),
     isEnabled: jest.fn(),
     getBucketSnapshots: jest.fn(),
   };
@@ -100,6 +101,7 @@ describe('NotificationsService', () => {
       data: { isRead: true },
     });
     expect(cacheMock.setUnreadCount).toHaveBeenCalledWith('user-1', 0);
+    expect(cacheMock.clearBuckets).toHaveBeenCalledWith('user-1');
     expect(gatewayMock.emitUnreadCount).toHaveBeenCalledWith('user-1', 0);
     expect(result).toEqual({ success: true });
   });

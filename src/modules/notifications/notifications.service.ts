@@ -80,15 +80,7 @@ export class NotificationsService {
   ): Promise<NotificationSummaryItem[]> {
     const cacheSnapshots = await this.cache.getBucketSnapshots(userId, limit);
     if (cacheSnapshots.length > 0) {
-      const actorIds = Array.from(
-        new Set(
-          cacheSnapshots.flatMap((bucket) => [
-            ...(bucket.latestActorId ? [bucket.latestActorId] : []),
-            ...bucket.actorIds,
-          ]),
-        ),
-      );
-      const actorMap = await this.getActorMap(actorIds);
+      const actorNames = await this.getActorNames(cacheSnapshots);
 
       return cacheSnapshots
         .map((bucket) =>
@@ -100,7 +92,7 @@ export class NotificationsService {
             latestActorId: bucket.latestActorId,
             unreadEvents: bucket.unreadEvents,
             actorIds: new Set(bucket.actorIds),
-            actorMap,
+            actorNames,
           }),
         )
         .slice(0, limit);
@@ -137,15 +129,7 @@ export class NotificationsService {
       }
     }
 
-    const actorIds = Array.from(
-      new Set(
-        Array.from(grouped.values()).flatMap((bucket) => [
-          ...(bucket.latestActorId ? [bucket.latestActorId] : []),
-          ...Array.from(bucket.actorIds),
-        ]),
-      ),
-    );
-    const actorMap = await this.getActorMap(actorIds);
+    const actorNames = await this.getActorNames(Array.from(grouped.values()));
 
     return Array.from(grouped.entries())
       .map(([bucketId, bucket]) =>
@@ -157,7 +141,7 @@ export class NotificationsService {
           latestActorId: bucket.latestActorId,
           unreadEvents: bucket.unreadEvents,
           actorIds: bucket.actorIds,
-          actorMap,
+          actorNames,
         }),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -170,23 +154,48 @@ export class NotificationsService {
       data: { isRead: true },
     });
     await this.cache.setUnreadCount(userId, 0);
+    await this.cache.clearBuckets(userId);
     this.gateway.emitUnreadCount(userId, 0);
     return { success: true };
   }
 
-  private async getActorMap(actorIds: string[]) {
+  private async getActorNames(
+    buckets: Array<{
+      latestActorId: string | null;
+      actorIds: Iterable<string>;
+    }>,
+  ) {
+    const actorIds = this.collectActorIds(buckets);
     if (!actorIds.length) {
       return new Map<string, string>();
     }
+
     const users = await this.database.user.findMany({
       where: { id: { in: actorIds } },
       select: { id: true, name: true, handle: true },
     });
+
     return new Map(
       users.map((user) => [
         user.id,
         user.handle ? `@${user.handle}` : user.name,
       ]),
+    );
+  }
+
+  private collectActorIds(
+    buckets: Array<{
+      latestActorId: string | null;
+      actorIds: Iterable<string>;
+    }>,
+  ) {
+    return Array.from(
+      new Set(
+        buckets.flatMap((bucket) => [
+          ...(bucket.latestActorId ? [bucket.latestActorId] : []),
+          ...Array.from(bucket.actorIds),
+        ]),
+      ),
     );
   }
 
@@ -198,10 +207,10 @@ export class NotificationsService {
     latestActorId: string | null;
     unreadEvents: number;
     actorIds: Set<string>;
-    actorMap: Map<string, string>;
+    actorNames: Map<string, string>;
   }): NotificationSummaryItem {
     const leadActorName = params.latestActorId
-      ? (params.actorMap.get(params.latestActorId) ?? 'Someone')
+      ? (params.actorNames.get(params.latestActorId) ?? 'Someone')
       : 'Someone';
     const uniqueActors = Math.max(
       params.actorIds.size,
@@ -244,4 +253,3 @@ export class NotificationsService {
     return `${type}:${ref}`;
   }
 }
-

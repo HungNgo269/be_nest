@@ -45,6 +45,28 @@ export class NotificationsCacheService {
     return Number.isFinite(parsed) ? parsed : null;
   }
 
+  async clearBuckets(userId: string): Promise<void> {
+    const listKey = this.getBucketListKey(userId);
+    const bucketIds = await this.redis.lrange(
+      listKey,
+      0,
+      BUCKET_LIST_LIMIT - 1,
+    );
+    if (!bucketIds.length) {
+      await this.redis.del(listKey);
+      return;
+    }
+
+    const keys = [
+      listKey,
+      ...bucketIds.flatMap((bucketId) => [
+        this.getBucketKey(userId, bucketId),
+        this.getBucketActorsKey(userId, bucketId),
+      ]),
+    ];
+    await this.redis.del(...keys);
+  }
+
   async updateBucket(input: BucketUpdateInput): Promise<void> {
     const listKey = this.getBucketListKey(input.userId);
     const bucketKey = this.getBucketKey(input.userId, input.bucketId);

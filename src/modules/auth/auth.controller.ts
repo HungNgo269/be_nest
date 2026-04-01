@@ -104,6 +104,7 @@ export class AuthController {
         ? 'Logged in. New IP detected, OTP email sent.'
         : 'Logged in',
       user: result.user,
+      tokens: result.tokens,
       otpTriggered: result.otpTriggered,
     };
   }
@@ -184,6 +185,12 @@ export class AuthController {
       });
     }
 
-    return { message: 'Tokens refreshed' };
+    return {
+      message: 'Tokens refreshed',
+      tokens: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      },
+    };
   }
 }

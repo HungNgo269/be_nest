@@ -130,7 +130,10 @@ export class FriendsService {
         where: { id: existing.id },
         data: { status: 'PENDING', senderId, receiverId },
       });
-      return { success: true, message: 'Friend request sent' };
+      return {
+        success: true,
+        message: 'Friend request sent',
+      };
     }
 
     const id = this.snowflake.generate().toString();
@@ -146,7 +149,10 @@ export class FriendsService {
       message: 'sent you a friend request',
     });
 
-    return { success: true, message: 'Friend request sent' };
+    return {
+      success: true,
+      message: 'Friend request sent',
+    };
   }
 
   async cancelFriendRequest(
@@ -166,7 +172,10 @@ export class FriendsService {
     }
 
     await this.database.friendship.delete({ where: { id: friendship.id } });
-    return { success: true, message: 'Friend request cancelled' };
+    return {
+      success: true,
+      message: 'Friend request cancelled',
+    };
   }
 
   async acceptFriendRequest(
@@ -198,7 +207,10 @@ export class FriendsService {
       message: 'accepted your friend request',
     });
 
-    return { success: true, message: 'Friend request accepted' };
+    return {
+      success: true,
+      message: 'Friend request accepted',
+    };
   }
 
   async declineFriendRequest(
@@ -222,7 +234,10 @@ export class FriendsService {
       data: { status: 'DECLINED' },
     });
 
-    return { success: true, message: 'Friend request declined' };
+    return {
+      success: true,
+      message: 'Friend request declined',
+    };
   }
 
   async removeFriend(
@@ -246,7 +261,10 @@ export class FriendsService {
     }
 
     await this.database.friendship.delete({ where: { id: friendship.id } });
-    return { success: true, message: 'Friend removed' };
+    return {
+      success: true,
+      message: 'Friend removed',
+    };
   }
 
   async getPendingRequests(userId: string): Promise<FriendRequestUser[]> {

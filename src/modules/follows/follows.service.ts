@@ -37,7 +37,10 @@ export class FollowsService {
     });
 
     if (existingFollow) {
-      return { success: true, message: 'Already following' };
+      return {
+        success: true,
+        message: 'Already following',
+      };
     }
 
     await this.database.follow.create({
@@ -56,7 +59,10 @@ export class FollowsService {
       message: 'started following you',
     });
 
-    return { success: true, message: 'Followed successfully' };
+    return {
+      success: true,
+      message: 'Followed successfully',
+    };
   }
 
   async unfollowUser(
@@ -75,14 +81,20 @@ export class FollowsService {
     });
 
     if (!existingFollow) {
-      return { success: true, message: 'Not following' };
+      return {
+        success: true,
+        message: 'Not following',
+      };
     }
 
     await this.database.follow.delete({
       where: { id: existingFollow.id },
     });
 
-    return { success: true, message: 'Unfollowed successfully' };
+    return {
+      success: true,
+      message: 'Unfollowed successfully',
+    };
   }
 
   async getFollowers(

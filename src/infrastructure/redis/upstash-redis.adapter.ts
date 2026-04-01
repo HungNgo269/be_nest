@@ -33,6 +33,12 @@ export class UpstashRedisAdapter implements RedisPort {
     return Number(result);
   }
 
+  async del(...keys: string[]) {
+    if (!this.client || !keys.length) return 0;
+    const result = await this.client.del(...keys);
+    return Number(result);
+  }
+
   async expire(key: string, ttlSeconds: number) {
     if (!this.client) return;
     await this.client.expire(key, ttlSeconds);
