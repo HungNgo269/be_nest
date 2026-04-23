@@ -1,0 +1,20 @@
+[
+  {
+    "name": "posts-feed",
+    "path": "/posts?page=1&limit=10",
+    "method": "GET",
+    "auth": true
+  },
+  {
+    "name": "profile",
+    "path": "/users/me/profile?page=1&limit=10",
+    "method": "GET",
+    "auth": true
+  },
+  {
+    "name": "search-users",
+    "path": "/search?query=john&type=USER&page=1&limit=10",
+    "method": "GET",
+    "auth": false
+  }
+]

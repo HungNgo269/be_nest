@@ -3,6 +3,7 @@ import { DatabaseService } from 'src/database/database.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { SharesService } from './shares.service';
+import { BackendCacheService } from '../cache/backend-cache.service';
 
 describe('SharesService', () => {
   let service: SharesService;
@@ -16,6 +17,10 @@ describe('SharesService', () => {
     setContext: jest.fn(),
     log: jest.fn(),
   };
+  const backendCacheMock = {
+    invalidatePostsProjection: jest.fn(),
+    invalidateUserProfile: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -25,6 +30,7 @@ describe('SharesService', () => {
         { provide: DatabaseService, useValue: databaseMock },
         { provide: SnowflakeService, useValue: { generate: () => BigInt(1) } },
         { provide: MyLoggerService, useValue: loggerMock },
+        { provide: BackendCacheService, useValue: backendCacheMock },
       ],
     }).compile();
 

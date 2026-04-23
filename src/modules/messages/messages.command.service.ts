@@ -1,0 +1,260 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Message, MessageType } from '@prisma/client';
+import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
+import { DatabaseService } from 'src/database/database.service';
+import { ConversationAccessService } from '../conversations/conversation-access.service';
+import { ConversationCacheService } from '../conversations/conversation-cache.service';
+import {
+  DEFAULT_MEDIA_MESSAGE_TYPE,
+  DEFAULT_TEXT_MESSAGE_TYPE,
+} from './constants/message-type.constants';
+import { CreateMessageDto } from './dto/create-message.dto';
+import { UpdateMessageDto } from './dto/update-message.dto';
+
+@Injectable()
+export class MessagesCommandService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly snowflake: SnowflakeService,
+    private readonly conversationAccessService: ConversationAccessService,
+    private readonly conversationCacheService: ConversationCacheService,
+  ) {}
+
+  async create(
+    conversationId: string,
+    userId: string,
+    createMessageDto: CreateMessageDto,
+  ): Promise<Message> {
+    const id = this.snowflake.generate().toString();
+
+    await this.conversationAccessService.assertParticipant(conversationId, userId);
+    await this.assertReplyTarget(createMessageDto.replyToId, conversationId);
+
+    const payload = this.prepareMessagePayload(
+      createMessageDto.content,
+      createMessageDto.mediaUrls,
+      createMessageDto.messageType,
+    );
+
+    const message = await this.database.$transaction(async (tx) => {
+      const createdMessage = await tx.message.create({
+        data: {
+          id,
+          conversationId,
+          senderId: userId,
+          content: payload.content,
+          mediaUrls: payload.mediaUrls,
+          messageType: payload.messageType,
+          replyToId: createMessageDto.replyToId,
+        },
+      });
+
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: { updatedAt: new Date() },
+      });
+
+      return createdMessage;
+    });
+
+    await this.conversationCacheService.invalidateMessageReadModels(
+      conversationId,
+    );
+    return message;
+  }
+
+  async update(
+    id: string,
+    userId: string,
+    updateMessageDto: UpdateMessageDto,
+  ): Promise<Message> {
+    const existingMessage = await this.database.message.findUnique({
+      where: { id },
+    });
+    if (!existingMessage || existingMessage.isDeleted) {
+      throw new NotFoundException('Message not found');
+    }
+
+    await this.conversationAccessService.assertParticipant(
+      existingMessage.conversationId,
+      userId,
+    );
+
+    if (!this.hasPatchData(updateMessageDto)) {
+      throw new BadRequestException('No fields provided for update');
+    }
+
+    const nextReplyToId =
+      updateMessageDto.replyToId === undefined
+        ? existingMessage.replyToId
+        : updateMessageDto.replyToId;
+
+    await this.assertReplyTarget(
+      nextReplyToId,
+      existingMessage.conversationId,
+      existingMessage.id,
+    );
+
+    const nextContent =
+      updateMessageDto.content === undefined
+        ? existingMessage.content
+        : updateMessageDto.content;
+    const nextMediaUrls =
+      updateMessageDto.mediaUrls === undefined
+        ? existingMessage.mediaUrls
+        : updateMessageDto.mediaUrls;
+    const nextMessageType =
+      updateMessageDto.messageType ?? existingMessage.messageType;
+
+    const payload = this.prepareMessagePayload(
+      nextContent,
+      nextMediaUrls,
+      nextMessageType,
+    );
+
+    const shouldMarkEdited =
+      payload.content !== existingMessage.content ||
+      !this.areStringArraysEqual(
+        payload.mediaUrls,
+        existingMessage.mediaUrls,
+      ) ||
+      payload.messageType !== existingMessage.messageType ||
+      nextReplyToId !== existingMessage.replyToId;
+
+    const updated = await this.database.message.update({
+      where: { id },
+      data: {
+        content: payload.content,
+        mediaUrls: payload.mediaUrls,
+        messageType: payload.messageType,
+        replyToId: nextReplyToId,
+        isEdited: shouldMarkEdited ? true : existingMessage.isEdited,
+      },
+    });
+
+    await this.conversationCacheService.invalidateMessageReadModels(
+      existingMessage.conversationId,
+      id,
+    );
+    return updated;
+  }
+
+  async remove(id: string, userId: string): Promise<Message> {
+    const existingMessage = await this.database.message.findUnique({
+      where: { id },
+    });
+    if (!existingMessage || existingMessage.isDeleted) {
+      throw new NotFoundException('Message not found');
+    }
+
+    await this.conversationAccessService.assertParticipant(
+      existingMessage.conversationId,
+      userId,
+    );
+
+    const [message] = await this.database.$transaction([
+      this.database.message.update({
+        where: { id },
+        data: {
+          content: null,
+          mediaUrls: [],
+          isDeleted: true,
+          isEdited: false,
+          messageType: DEFAULT_TEXT_MESSAGE_TYPE,
+          replyToId: null,
+        },
+      }),
+      this.database.conversation.update({
+        where: { id: existingMessage.conversationId },
+        data: { updatedAt: new Date() },
+      }),
+    ]);
+
+    await this.conversationCacheService.invalidateMessageReadModels(
+      existingMessage.conversationId,
+      id,
+    );
+    return message;
+  }
+
+  private async assertReplyTarget(
+    replyToId: string | null | undefined,
+    conversationId: string,
+    messageId?: string,
+  ) {
+    if (replyToId === undefined || replyToId === null) {
+      return;
+    }
+
+    if (messageId && replyToId === messageId) {
+      throw new BadRequestException('A message cannot reply to itself');
+    }
+
+    const replyMessage = await this.database.message.findUnique({
+      where: { id: replyToId },
+      select: { conversationId: true, isDeleted: true },
+    });
+
+    if (!replyMessage) {
+      throw new NotFoundException('Reply target message not found');
+    }
+
+    if (replyMessage.conversationId !== conversationId) {
+      throw new BadRequestException(
+        'Reply target belongs to a different conversation',
+      );
+    }
+
+    if (replyMessage.isDeleted) {
+      throw new BadRequestException('Reply target message is deleted');
+    }
+  }
+
+  private hasPatchData(updateMessageDto: UpdateMessageDto) {
+    return (
+      updateMessageDto.content !== undefined ||
+      updateMessageDto.mediaUrls !== undefined ||
+      updateMessageDto.messageType !== undefined ||
+      updateMessageDto.replyToId !== undefined
+    );
+  }
+
+  private prepareMessagePayload(
+    content: string | null | undefined,
+    mediaUrls: string[] | undefined,
+    messageType: MessageType | undefined,
+  ) {
+    const normalizedContent =
+      content === null || content === undefined ? null : content.trim();
+    const normalizedMediaUrls = mediaUrls ?? [];
+
+    const hasContent = Boolean(normalizedContent);
+    const hasMedia = normalizedMediaUrls.length > 0;
+
+    if (!hasContent && !hasMedia) {
+      throw new BadRequestException(
+        'Message must contain text content or at least one media item',
+      );
+    }
+
+    return {
+      content: hasContent ? normalizedContent : null,
+      mediaUrls: normalizedMediaUrls,
+      messageType:
+        messageType ??
+        (hasMedia ? DEFAULT_MEDIA_MESSAGE_TYPE : DEFAULT_TEXT_MESSAGE_TYPE),
+    };
+  }
+
+  private areStringArraysEqual(left: string[], right: string[]) {
+    if (left.length !== right.length) {
+      return false;
+    }
+
+    return left.every((value, index) => value === right[index]);
+  }
+}

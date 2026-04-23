@@ -3,9 +3,10 @@ import { InfrastructureElasticsearchModule } from 'src/infrastructure/elasticSea
 import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { SearchController } from './search.controller';
 import { SearchService } from './search.service';
+import { BackendCacheModule } from '../cache/cache.module';
 
 @Module({
-  imports: [InfrastructureElasticsearchModule, LoggerModule],
+  imports: [InfrastructureElasticsearchModule, LoggerModule, BackendCacheModule],
   controllers: [SearchController],
   providers: [SearchService],
 })

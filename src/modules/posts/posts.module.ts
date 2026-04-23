@@ -6,6 +6,9 @@ import { DatabaseModule } from 'src/database/database.module';
 import { LoggerModule } from 'src/my-logger/my-logger.module';
 import { StorageModule } from '../storage/storage.module';
 import { SearchSyncModule } from '../search-sync/search-sync.module';
+import { BackendCacheModule } from '../cache/cache.module';
+import { PostsCommandService } from './posts.command.service';
+import { PostsQueryService } from './posts.query.service';
 
 @Module({
   imports: [
@@ -14,8 +17,9 @@ import { SearchSyncModule } from '../search-sync/search-sync.module';
     LoggerModule,
     StorageModule,
     SearchSyncModule,
+    BackendCacheModule,
   ],
   controllers: [PostsController],
-  providers: [PostsService],
+  providers: [PostsService, PostsQueryService, PostsCommandService],
 })
 export class PostsModule {}
