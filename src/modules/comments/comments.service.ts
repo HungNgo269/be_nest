@@ -4,20 +4,25 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
+import { CACHE_TTL_SECONDS } from 'src/infrastructure/cache/cache.constants';
+import { CacheService } from 'src/infrastructure/cache/cache.service';
 import { DatabaseService } from 'src/database/database.service';
 import { UpdateCommentDto } from './dto/update-comment.dto';
 import { Comment } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import type { CreateCommentInput } from './interface/comment.interface';
 import { NotificationsService } from '../notifications/notifications.service';
+import { BackendCacheService } from '../cache/backend-cache.service';
 
 @Injectable()
 export class CommentsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
+    private readonly cache: CacheService,
     private readonly logger: MyLoggerService,
     private readonly notificationsService: NotificationsService,
+    private readonly backendCache: BackendCacheService,
   ) {
     this.logger.setContext(CommentsService.name);
   }
@@ -55,6 +60,8 @@ export class CommentsService {
       });
     }
 
+    await this.backendCache.invalidateComments();
+    await this.backendCache.invalidatePostsProjection();
     return createdComment;
   }
 
@@ -68,58 +75,77 @@ export class CommentsService {
   ) {
     const effectiveParentId =
       includeReplies && parentId === undefined ? null : parentId;
-
-    return this.database.comment.findMany({
-      where: {
-        postId: postId ?? undefined,
-        authorId: authorId ?? undefined,
-        parentId:
-          effectiveParentId === undefined ? undefined : effectiveParentId,
-      },
-      orderBy: { createdAt: 'asc' },
-      skip,
-      take,
-      include: {
-        author: {
-          select: {
-            id: true,
-            handle: true,
-            name: true,
-            email: true,
-            avatarUrl: true,
-            gender: true,
+    return this.cache.getOrLoad({
+      key: this.cache.createKey('comments:list', {
+        postId: postId ?? null,
+        authorId: authorId ?? null,
+        parentId: effectiveParentId ?? null,
+        includeReplies,
+        skip: skip ?? null,
+        take: take ?? null,
+      }),
+      ttlSeconds: CACHE_TTL_SECONDS.posts,
+      namespaces: [this.backendCache.getCommentsNamespace()],
+      metricName: 'comments:list',
+      loader: () =>
+        this.database.comment.findMany({
+          where: {
+            postId: postId ?? undefined,
+            authorId: authorId ?? undefined,
+            parentId:
+              effectiveParentId === undefined ? undefined : effectiveParentId,
           },
-        },
-        _count: {
-          select: { replies: true },
-        },
-        ...(includeReplies
-          ? {
-              replies: {
-                orderBy: { createdAt: 'asc' as const },
-                take: 3,
-                include: {
-                  author: {
-                    select: {
-                      id: true,
-                      handle: true,
-                      name: true,
-                      email: true,
-                      avatarUrl: true,
-                      gender: true,
+          orderBy: { createdAt: 'asc' },
+          skip,
+          take,
+          include: {
+            author: {
+              select: {
+                id: true,
+                handle: true,
+                name: true,
+                email: true,
+                avatarUrl: true,
+                gender: true,
+              },
+            },
+            _count: {
+              select: { replies: true },
+            },
+            ...(includeReplies
+              ? {
+                  replies: {
+                    orderBy: { createdAt: 'asc' as const },
+                    take: 3,
+                    include: {
+                      author: {
+                        select: {
+                          id: true,
+                          handle: true,
+                          name: true,
+                          email: true,
+                          avatarUrl: true,
+                          gender: true,
+                        },
+                      },
                     },
                   },
-                },
-              },
-            }
-          : {}),
-      },
+                }
+              : {}),
+          },
+        }),
     });
   }
 
   async findOne(id: string) {
     this.logger.log(`Finding comment ${id}`);
-    const comment = await this.database.comment.findUnique({ where: { id } });
+    const comment = await this.cache.getOrLoad({
+      key: this.cache.createKey('comments:detail', { id }),
+      ttlSeconds: CACHE_TTL_SECONDS.posts,
+      namespaces: [this.backendCache.getCommentsNamespace()],
+      metricName: 'comments:detail',
+      loader: () => this.database.comment.findUnique({ where: { id } }),
+    });
     if (!comment) {
       this.logger.warn(`Comment not found: ${id}`);
       throw new NotFoundException('Comment not found');
@@ -144,16 +170,22 @@ export class CommentsService {
       await this.assertValidParent(nextParentId, nextPostId, id);
     }
 
-    return this.database.comment.update({
+    const updated = await this.database.comment.update({
       where: { id },
       data: updatedComment,
     });
+    await this.backendCache.invalidateComments();
+    await this.backendCache.invalidatePostsProjection();
+    return updated;
   }
 
   async delete(id: string) {
     this.logger.log(`Deleting comment ${id}`);
 
-    return this.database.comment.delete({ where: { id } });
+    const deleted = await this.database.comment.delete({ where: { id } });
+    await this.backendCache.invalidateComments();
+    await this.backendCache.invalidatePostsProjection();
+    return deleted;
   }
 
   private async assertValidParent(

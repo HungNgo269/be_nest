@@ -1,241 +1,46 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { DatabaseService } from 'src/database/database.service';
+import { Injectable } from '@nestjs/common';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
-import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
+import { ConversationsCommandService } from './conversations.command.service';
+import { ConversationsQueryService } from './conversations.query.service';
 import { AddParticipantsDto } from './dto/add-participants.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
 import { MarkConversationReadDto } from './dto/mark-conversation-read.dto';
 import { UpdateConversationDto } from './dto/update-conversation.dto';
-import {
-  DEFAULT_CONVERSATION_PAGE_SIZE,
-  MAX_CONVERSATION_PAGE_SIZE,
-} from './constants/conversation.constants';
-import {
-  hasExactParticipantSet,
-  normalizeParticipantIds,
-} from './helpers/participant-ids.helper';
 
 @Injectable()
 export class ConversationsService {
   constructor(
-    private readonly database: DatabaseService,
+    private readonly conversationsQueryService: ConversationsQueryService,
+    private readonly conversationsCommandService: ConversationsCommandService,
     private readonly logger: MyLoggerService,
-    private readonly snowflake: SnowflakeService,
   ) {
     this.logger.setContext(ConversationsService.name);
   }
 
-  async create(userId: string, createConversationDto: CreateConversationDto) {
-    const participantIds = normalizeParticipantIds(
-      createConversationDto.participantIds,
-      userId,
-    );
-
-    if (participantIds.length === 0) {
-      throw new BadRequestException('At least one participant is required');
-    }
-
-    const isGroup =
-      createConversationDto.isGroup ?? participantIds.length + 1 > 2;
-
-    if (!isGroup && participantIds.length !== 1) {
-      throw new BadRequestException(
-        'Direct conversations require exactly one other participant',
-      );
-    }
-
-    if (
-      !isGroup &&
-      (createConversationDto.name || createConversationDto.avatarUrl)
-    ) {
-      throw new BadRequestException(
-        'Direct conversations cannot set name or avatar',
-      );
-    }
-
-    const allUserIds = [userId, ...participantIds];
-    await this.assertUsersExist(allUserIds);
-
-    if (!isGroup) {
-      const existing = await this.findDirectConversation(allUserIds);
-      if (existing) {
-        return existing;
-      }
-    }
-
-    const conversationId = this.snowflake.generate().toString();
-    this.logger.log(
-      `Creating conversation ${conversationId} for user ${userId}`,
-    );
-
-    const participantCreates = allUserIds.map((id) => ({
-      id: this.snowflake.generate().toString(),
-      userId: id,
-    }));
-
-    return this.database.conversation.create({
-      data: {
-        id: conversationId,
-        isGroup,
-        name: isGroup ? (createConversationDto.name ?? null) : null,
-        avatarUrl: isGroup ? (createConversationDto.avatarUrl ?? null) : null,
-        participants: {
-          create: participantCreates,
-        },
-      },
-      include: {
-        participants: {
-          select: {
-            userId: true,
-            joinedAt: true,
-            leftAt: true,
-          },
-        },
-      },
-    });
+  create(userId: string, createConversationDto: CreateConversationDto) {
+    this.logger.log(`Creating conversation for ${userId}`);
+    return this.conversationsCommandService.create(userId, createConversationDto);
   }
 
-  async findAll(userId: string, query: ListConversationsQueryDto) {
-    const take =
-      query.limit === undefined
-        ? DEFAULT_CONVERSATION_PAGE_SIZE
-        : Math.min(MAX_CONVERSATION_PAGE_SIZE, Math.max(1, query.limit));
-
-    return this.database.conversation.findMany({
-      where: {
-        participants: {
-          some: {
-            userId,
-            leftAt: null,
-          },
-        },
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take,
-      cursor: query.cursor ? { id: query.cursor } : undefined,
-      skip: query.cursor ? 1 : undefined,
-      include: {
-        participants: {
-          select: {
-            userId: true,
-            lastReadAt: true,
-            lastReadMessageId: true,
-            joinedAt: true,
-            leftAt: true,
-          },
-        },
-        messages: {
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: 1,
-        },
-      },
-    });
+  findAll(userId: string, query: ListConversationsQueryDto) {
+    this.logger.log(`Finding conversations for ${userId}`);
+    return this.conversationsQueryService.findAll(userId, query);
   }
 
-  async findOne(id: string, userId: string) {
-    this.logger.log(`Finding conversation ${id} for user ${userId}`);
-
-    await this.assertParticipant(id, userId);
-
-    const conversation = await this.database.conversation.findUnique({
-      where: { id },
-      include: {
-        participants: {
-          select: {
-            userId: true,
-            lastReadAt: true,
-            lastReadMessageId: true,
-            joinedAt: true,
-            leftAt: true,
-          },
-        },
-        messages: {
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: 1,
-        },
-      },
-    });
-
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found');
-    }
-
-    return conversation;
+  findOne(id: string, userId: string) {
+    this.logger.log(`Finding conversation ${id}`);
+    return this.conversationsQueryService.findOne(id, userId);
   }
 
-  async update(
-    id: string,
-    userId: string,
-    updateConversationDto: UpdateConversationDto,
-  ) {
-    this.logger.log(`Updating conversation ${id} for user ${userId}`);
-
-    await this.assertParticipant(id, userId);
-    const conversation = await this.database.conversation.findUnique({
-      where: { id },
-      select: { isGroup: true },
-    });
-
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found');
-    }
-
-    if (!conversation.isGroup) {
-      throw new BadRequestException('Direct conversations cannot be updated');
-    }
-
-    if (!updateConversationDto.name && !updateConversationDto.avatarUrl) {
-      throw new BadRequestException('No fields provided for update');
-    }
-
-    return this.database.conversation.update({
-      where: { id },
-      data: {
-        name: updateConversationDto.name,
-        avatarUrl: updateConversationDto.avatarUrl,
-      },
-    });
+  update(id: string, userId: string, updateConversationDto: UpdateConversationDto) {
+    this.logger.log(`Updating conversation ${id}`);
+    return this.conversationsCommandService.update(id, userId, updateConversationDto);
   }
 
-  async markRead(id: string, userId: string, readDto: MarkConversationReadDto) {
-    this.logger.log(`Marking conversation ${id} read by user ${userId}`);
-    await this.assertParticipant(id, userId);
-
-    if (readDto.lastReadMessageId) {
-      const message = await this.database.message.findUnique({
-        where: { id: readDto.lastReadMessageId },
-        select: { conversationId: true },
-      });
-
-      if (!message) {
-        throw new NotFoundException('Message not found');
-      }
-
-      if (message.conversationId !== id) {
-        throw new BadRequestException(
-          'Message does not belong to conversation',
-        );
-      }
-    }
-
-    return this.database.conversationParticipant.update({
-      where: {
-        conversationId_userId: {
-          conversationId: id,
-          userId,
-        },
-      },
-      data: {
-        lastReadAt: new Date(),
-        lastReadMessageId: readDto.lastReadMessageId,
-      },
-    });
+  markRead(id: string, userId: string, readDto: MarkConversationReadDto) {
+    this.logger.log(`Marking conversation ${id} as read`);
+    return this.conversationsCommandService.markRead(id, userId, readDto);
   }
 
   async addParticipants(
@@ -243,218 +48,28 @@ export class ConversationsService {
     userId: string,
     addParticipantsDto: AddParticipantsDto,
   ) {
-    this.logger.log(
-      `Adding participants to conversation ${id} by user ${userId}`,
+    this.logger.log(`Adding participants to conversation ${id}`);
+    await this.conversationsCommandService.addParticipants(
+      id,
+      userId,
+      addParticipantsDto,
     );
-
-    await this.assertParticipant(id, userId);
-
-    const conversation = await this.database.conversation.findUnique({
-      where: { id },
-      select: { isGroup: true },
-    });
-
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found');
-    }
-
-    if (!conversation.isGroup) {
-      throw new BadRequestException(
-        'Only group conversations can add participants',
-      );
-    }
-
-    const participantIds = normalizeParticipantIds(
-      addParticipantsDto.participantIds,
-    );
-    if (participantIds.length === 0) {
-      throw new BadRequestException('At least one participant is required');
-    }
-
-    await this.assertUsersExist(participantIds);
-
-    const participantCreates = participantIds.map((participantId) => ({
-      id: this.snowflake.generate().toString(),
-      conversationId: id,
-      userId: participantId,
-    }));
-
-    await this.database.$transaction([
-      this.database.conversationParticipant.updateMany({
-        where: {
-          conversationId: id,
-          userId: { in: participantIds },
-          leftAt: { not: null },
-        },
-        data: { leftAt: null },
-      }),
-      this.database.conversationParticipant.createMany({
-        data: participantCreates,
-        skipDuplicates: true,
-      }),
-      this.database.conversation.update({
-        where: { id },
-        data: { updatedAt: new Date() },
-      }),
-    ]);
-
-    return this.findOne(id, userId);
+    return this.conversationsQueryService.findOne(id, userId);
   }
 
   async removeParticipant(id: string, userId: string, targetUserId: string) {
-    this.logger.log(
-      `Removing participant ${targetUserId} from conversation ${id} by user ${userId}`,
+    this.logger.log(`Removing participant ${targetUserId} from conversation ${id}`);
+    await this.conversationsCommandService.removeParticipant(
+      id,
+      userId,
+      targetUserId,
     );
-
-    await this.assertParticipant(id, userId);
-
-    const conversation = await this.database.conversation.findUnique({
-      where: { id },
-      select: { isGroup: true },
-    });
-
-    if (!conversation) {
-      throw new NotFoundException('Conversation not found');
-    }
-
-    if (!conversation.isGroup) {
-      throw new BadRequestException(
-        'Only group conversations can remove participants',
-      );
-    }
-
-    const existing = await this.database.conversationParticipant.findUnique({
-      where: {
-        conversationId_userId: {
-          conversationId: id,
-          userId: targetUserId,
-        },
-      },
-      select: { leftAt: true },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('Participant not found in conversation');
-    }
-
-    if (existing.leftAt) {
-      return this.findOne(id, userId);
-    }
-
-    await this.database.$transaction([
-      this.database.conversationParticipant.update({
-        where: {
-          conversationId_userId: {
-            conversationId: id,
-            userId: targetUserId,
-          },
-        },
-        data: { leftAt: new Date() },
-      }),
-      this.database.conversation.update({
-        where: { id },
-        data: { updatedAt: new Date() },
-      }),
-    ]);
-
-    return this.findOne(id, userId);
+    return this.conversationsQueryService.findOne(id, userId);
   }
 
   async leave(id: string, userId: string) {
-    this.logger.log(`User ${userId} leaving conversation ${id}`);
-    await this.assertParticipant(id, userId);
-
-    await this.database.$transaction([
-      this.database.conversationParticipant.update({
-        where: {
-          conversationId_userId: {
-            conversationId: id,
-            userId,
-          },
-        },
-        data: { leftAt: new Date() },
-      }),
-      this.database.conversation.update({
-        where: { id },
-        data: { updatedAt: new Date() },
-      }),
-    ]);
-
+    this.logger.log(`Leaving conversation ${id}`);
+    await this.conversationsCommandService.leave(id, userId);
     return { success: true };
-  }
-
-  private async assertUsersExist(userIds: string[]) {
-    if (userIds.length === 0) {
-      return;
-    }
-
-    const existingUsers = await this.database.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true },
-    });
-
-    const existingIds = new Set(existingUsers.map((user) => user.id));
-    const missingIds = userIds.filter((id) => !existingIds.has(id));
-
-    if (missingIds.length > 0) {
-      throw new NotFoundException(`Users not found: ${missingIds.join(', ')}`);
-    }
-  }
-
-  private async findDirectConversation(userIds: string[]) {
-    const candidates = await this.database.conversation.findMany({
-      where: {
-        isGroup: false,
-        participants: {
-          every: { userId: { in: userIds } },
-          some: { userId: userIds[0] },
-        },
-      },
-      include: {
-        participants: { select: { userId: true } },
-      },
-    });
-
-    return (
-      candidates.find((candidate) => {
-        const ids = candidate.participants.map(
-          (participant) => participant.userId,
-        );
-        return hasExactParticipantSet(ids, userIds);
-      }) ?? null
-    );
-  }
-
-  private async assertParticipant(conversationId: string, userId: string) {
-    const participant = await this.database.conversationParticipant.findUnique({
-      where: {
-        conversationId_userId: {
-          conversationId,
-          userId,
-        },
-      },
-      select: { leftAt: true },
-    });
-
-    if (!participant) {
-      const conversation = await this.database.conversation.findUnique({
-        where: { id: conversationId },
-        select: { id: true },
-      });
-
-      if (!conversation) {
-        throw new NotFoundException('Conversation not found');
-      }
-
-      throw new ForbiddenException(
-        'You are not a participant of this conversation',
-      );
-    }
-
-    if (participant.leftAt) {
-      throw new ForbiddenException(
-        'You are no longer a participant of this conversation',
-      );
-    }
   }
 }

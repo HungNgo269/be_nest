@@ -1,17 +1,21 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { UsersService } from './users.service';
-import { DatabaseService } from 'src/database/database.service';
-import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
-import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { NotFoundException } from '@nestjs/common';
-import { StorageService } from '../storage/storage.service';
+import { Test, TestingModule } from '@nestjs/testing';
+import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
+import { CacheService } from 'src/infrastructure/cache/cache.service';
+import { DatabaseService } from 'src/database/database.service';
+import { MyLoggerService } from 'src/my-logger/my-logger.service';
+import { BackendCacheService } from '../cache/backend-cache.service';
 import { SearchSyncService } from '../search-sync/search-sync.service';
+import { StorageService } from '../storage/storage.service';
+import { UsersCommandService } from './users.command.service';
+import { UsersQueryService } from './users.query.service';
+import { UsersService } from './users.service';
 
 describe('UsersService', () => {
   let service: UsersService;
+
   const findFirst = jest.fn();
   const postFindMany = jest.fn();
-  const postCount = jest.fn();
   const likeFindMany = jest.fn();
   const transaction = jest.fn();
 
@@ -21,7 +25,6 @@ describe('UsersService', () => {
     },
     post: {
       findMany: postFindMany,
-      count: postCount,
     },
     like: {
       findMany: likeFindMany,
@@ -52,17 +55,45 @@ describe('UsersService', () => {
   const storageMock = {
     uploadPublicFile: jest.fn(),
   };
+  const cacheMock = {
+    getOrLoad: jest.fn(),
+    createKey: jest.fn(),
+  };
+  const backendCacheMock = {
+    invalidateUserProfile: jest.fn(),
+    invalidatePostsProjection: jest.fn(),
+    invalidateSearchUsers: jest.fn(),
+    getUserProfileNamespace: jest
+      .fn()
+      .mockImplementation((userId: string) => `users:profile:${userId}`),
+    getPostsProjectionNamespace: jest.fn().mockReturnValue('posts:projection'),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    transaction.mockImplementation(async (callback) => callback(databaseMock));
+    transaction.mockImplementation((input) => {
+      if (typeof input === 'function') {
+        return input(databaseMock);
+      }
+
+      return Promise.all(input);
+    });
+    cacheMock.getOrLoad.mockImplementation(({ loader }) => loader());
+    cacheMock.createKey.mockImplementation(
+      (scope: string, input?: unknown) => `${scope}:${JSON.stringify(input)}`,
+    );
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
+        UsersQueryService,
+        UsersCommandService,
         { provide: DatabaseService, useValue: databaseMock },
         { provide: SnowflakeService, useValue: { generate: () => BigInt(1) } },
         { provide: SearchSyncService, useValue: searchSyncMock },
         { provide: StorageService, useValue: storageMock },
+        { provide: CacheService, useValue: cacheMock },
+        { provide: BackendCacheService, useValue: backendCacheMock },
         { provide: MyLoggerService, useValue: loggerMock },
       ],
     }).compile();
@@ -82,25 +113,30 @@ describe('UsersService', () => {
       email: 'john@example.com',
       gender: 'MALE',
       avatarUrl: null,
+      bio: 'bio',
+      _count: { followers: 4, following: 2 },
     });
 
-    const postRow = {
-      id: 'p_1',
-      content: 'Hello',
-      mediaUrls: [],
-      createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      author: {
-        id: 'u_1',
-        handle: 'john.doe',
-        name: 'John Doe',
-        email: 'john@example.com',
-      },
-      _count: { likes: 0, comments: 0, shares: 0 },
-    };
-
-    transaction.mockResolvedValueOnce([[postRow], []]);
+    transaction.mockResolvedValueOnce([
+      [
+        {
+          id: 'p_1',
+          content: 'Hello',
+          mediaUrls: [],
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          author: {
+            id: 'u_1',
+            handle: 'john.doe',
+            name: 'John Doe',
+            email: 'john@example.com',
+          },
+          _count: { likes: 0, comments: 0, shares: 0 },
+        },
+      ],
+      [],
+      0,
+    ]);
     likeFindMany.mockResolvedValueOnce([{ postId: 'p_1' }]);
-    databaseMock.friendship.count.mockResolvedValueOnce(0);
     databaseMock.follow.findUnique.mockResolvedValueOnce(null);
     databaseMock.friendship.findFirst.mockResolvedValueOnce(null);
 
@@ -121,6 +157,7 @@ describe('UsersService', () => {
 
   it('throws NotFoundException when user does not exist', async () => {
     findFirst.mockResolvedValueOnce(null);
+
     await expect(
       service.findProfileWithPosts('missing-user'),
     ).rejects.toBeInstanceOf(NotFoundException);

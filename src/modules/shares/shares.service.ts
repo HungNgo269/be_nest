@@ -4,6 +4,7 @@ import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
 import { DatabaseService } from 'src/database/database.service';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import { CreateShareDto } from './dto/create-share.dto';
+import { BackendCacheService } from '../cache/backend-cache.service';
 
 @Injectable()
 export class SharesService {
@@ -11,6 +12,7 @@ export class SharesService {
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
     private readonly logger: MyLoggerService,
+    private readonly backendCache: BackendCacheService,
   ) {
     this.logger.setContext(SharesService.name);
   }
@@ -20,7 +22,7 @@ export class SharesService {
       `Creating share for post ${shareDto.postId} by user ${userId}`,
     );
 
-    return this.database.share.upsert({
+    const share = await this.database.share.upsert({
       where: {
         userId_postId: {
           userId,
@@ -36,5 +38,9 @@ export class SharesService {
         createdAt: new Date(),
       },
     });
+
+    await this.backendCache.invalidatePostsProjection();
+    await this.backendCache.invalidateUserProfile(userId);
+    return share;
   }
 }

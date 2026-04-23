@@ -6,6 +6,8 @@ import {
 import { DatabaseService } from '../../database/database.service';
 import { SnowflakeService } from '../../common/snowflake/snowflake.service';
 import { MyLoggerService } from '../../my-logger/my-logger.service';
+import { CACHE_TTL_SECONDS } from 'src/infrastructure/cache/cache.constants';
+import { CacheService } from 'src/infrastructure/cache/cache.service';
 import { UserListResponseDto } from '../users/dto/user-list.dto';
 import {
   FriendshipStatus,
@@ -14,34 +16,44 @@ import {
   FriendshipStatusResponse,
 } from './interface/friend.interface';
 import { NotificationsService } from '../notifications/notifications.service';
+import { BackendCacheService } from '../cache/backend-cache.service';
 
 @Injectable()
 export class FriendsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
+    private readonly cache: CacheService,
     private readonly logger: MyLoggerService,
     private readonly notificationsService: NotificationsService,
+    private readonly backendCache: BackendCacheService,
   ) {}
 
   async getFriends(
     userId: string,
     viewerId?: string,
   ): Promise<UserListResponseDto[]> {
-    const friendships = await this.database.friendship.findMany({
-      where: {
-        status: 'ACCEPTED',
-        OR: [{ senderId: userId }, { receiverId: userId }],
-      },
-      include: {
-        sender: {
-          select: { id: true, handle: true, name: true, avatarUrl: true },
-        },
-        receiver: {
-          select: { id: true, handle: true, name: true, avatarUrl: true },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
+    const friendships = await this.cache.getOrLoad({
+      key: this.cache.createKey('friends:list', { userId }),
+      ttlSeconds: CACHE_TTL_SECONDS.userProfiles,
+      namespaces: [this.backendCache.getFriendsNamespace(userId)],
+      metricName: 'friends:list',
+      loader: () =>
+        this.database.friendship.findMany({
+          where: {
+            status: 'ACCEPTED',
+            OR: [{ senderId: userId }, { receiverId: userId }],
+          },
+          include: {
+            sender: {
+              select: { id: true, handle: true, name: true, avatarUrl: true },
+            },
+            receiver: {
+              select: { id: true, handle: true, name: true, avatarUrl: true },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
     });
 
     const friendIds = friendships.map((f) =>
@@ -130,6 +142,9 @@ export class FriendsService {
         where: { id: existing.id },
         data: { status: 'PENDING', senderId, receiverId },
       });
+      await this.backendCache.invalidateUserProfiles([senderId, receiverId]);
+      await this.backendCache.invalidatePendingFriendRequests(senderId);
+      await this.backendCache.invalidatePendingFriendRequests(receiverId);
       return {
         success: true,
         message: 'Friend request sent',
@@ -148,6 +163,10 @@ export class FriendsService {
       referenceId: null,
       message: 'sent you a friend request',
     });
+
+    await this.backendCache.invalidateUserProfiles([senderId, receiverId]);
+    await this.backendCache.invalidatePendingFriendRequests(senderId);
+    await this.backendCache.invalidatePendingFriendRequests(receiverId);
 
     return {
       success: true,
@@ -172,6 +191,9 @@ export class FriendsService {
     }
 
     await this.database.friendship.delete({ where: { id: friendship.id } });
+    await this.backendCache.invalidateUserProfiles([senderId, receiverId]);
+    await this.backendCache.invalidatePendingFriendRequests(senderId);
+    await this.backendCache.invalidatePendingFriendRequests(receiverId);
     return {
       success: true,
       message: 'Friend request cancelled',
@@ -207,6 +229,12 @@ export class FriendsService {
       message: 'accepted your friend request',
     });
 
+    await this.backendCache.invalidateUserProfiles([receiverId, senderId]);
+    await this.backendCache.invalidateFriends(receiverId);
+    await this.backendCache.invalidateFriends(senderId);
+    await this.backendCache.invalidatePendingFriendRequests(receiverId);
+    await this.backendCache.invalidatePendingFriendRequests(senderId);
+
     return {
       success: true,
       message: 'Friend request accepted',
@@ -233,6 +261,10 @@ export class FriendsService {
       where: { id: friendship.id },
       data: { status: 'DECLINED' },
     });
+
+    await this.backendCache.invalidateUserProfiles([receiverId, senderId]);
+    await this.backendCache.invalidatePendingFriendRequests(receiverId);
+    await this.backendCache.invalidatePendingFriendRequests(senderId);
 
     return {
       success: true,
@@ -261,6 +293,9 @@ export class FriendsService {
     }
 
     await this.database.friendship.delete({ where: { id: friendship.id } });
+    await this.backendCache.invalidateUserProfiles([userId, friendId]);
+    await this.backendCache.invalidateFriends(userId);
+    await this.backendCache.invalidateFriends(friendId);
     return {
       success: true,
       message: 'Friend removed',
@@ -268,20 +303,27 @@ export class FriendsService {
   }
 
   async getPendingRequests(userId: string): Promise<FriendRequestUser[]> {
-    const friendships = await this.database.friendship.findMany({
-      where: {
-        status: 'PENDING',
-        OR: [{ senderId: userId }, { receiverId: userId }],
-      },
-      include: {
-        sender: {
-          select: { id: true, name: true, handle: true, avatarUrl: true },
-        },
-        receiver: {
-          select: { id: true, name: true, handle: true, avatarUrl: true },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
+    const friendships = await this.cache.getOrLoad({
+      key: this.cache.createKey('friends:pending', { userId }),
+      ttlSeconds: CACHE_TTL_SECONDS.userProfiles,
+      namespaces: [this.backendCache.getPendingFriendRequestsNamespace(userId)],
+      metricName: 'friends:pending',
+      loader: () =>
+        this.database.friendship.findMany({
+          where: {
+            status: 'PENDING',
+            OR: [{ senderId: userId }, { receiverId: userId }],
+          },
+          include: {
+            sender: {
+              select: { id: true, name: true, handle: true, avatarUrl: true },
+            },
+            receiver: {
+              select: { id: true, name: true, handle: true, avatarUrl: true },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
     });
 
     return friendships.map((f) => {

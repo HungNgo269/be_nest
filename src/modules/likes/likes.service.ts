@@ -1,19 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SnowflakeService } from 'src/common/snowflake/snowflake.service';
+import { CACHE_TTL_SECONDS } from 'src/infrastructure/cache/cache.constants';
+import { CacheService } from 'src/infrastructure/cache/cache.service';
 import { DatabaseService } from 'src/database/database.service';
 import { UpdateLikeDto } from './dto/update-like.dto';
 import { Like, Prisma } from '@prisma/client';
 import { MyLoggerService } from 'src/my-logger/my-logger.service';
 import type { CreateLikeInput } from './interface/like.interface';
 import { NotificationsService } from '../notifications/notifications.service';
+import { BackendCacheService } from '../cache/backend-cache.service';
 
 @Injectable()
 export class LikesService {
   constructor(
     private readonly database: DatabaseService,
     private readonly snowflake: SnowflakeService,
+    private readonly cache: CacheService,
     private readonly logger: MyLoggerService,
     private readonly notificationsService: NotificationsService,
+    private readonly backendCache: BackendCacheService,
   ) {
     this.logger.setContext(LikesService.name);
   }
@@ -66,6 +71,8 @@ export class LikesService {
         });
       }
 
+      await this.backendCache.invalidateLikes();
+      await this.backendCache.invalidatePostsProjection();
       return like;
     } catch (error) {
       if (
@@ -89,18 +96,34 @@ export class LikesService {
   }
 
   findAll(postId?: string, userId?: string) {
-    return this.database.like.findMany({
-      where: {
-        postId: postId ?? undefined,
-        userId: userId ?? undefined,
-      },
-      orderBy: { createdAt: 'desc' },
+    return this.cache.getOrLoad({
+      key: this.cache.createKey('likes:list', {
+        postId: postId ?? null,
+        userId: userId ?? null,
+      }),
+      ttlSeconds: CACHE_TTL_SECONDS.posts,
+      namespaces: [this.backendCache.getLikesNamespace()],
+      metricName: 'likes:list',
+      loader: () =>
+        this.database.like.findMany({
+          where: {
+            postId: postId ?? undefined,
+            userId: userId ?? undefined,
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
     });
   }
 
   async findOne(id: string) {
     this.logger.log(`Finding like ${id}`);
-    const like = await this.database.like.findUnique({ where: { id } });
+    const like = await this.cache.getOrLoad({
+      key: this.cache.createKey('likes:detail', { id }),
+      ttlSeconds: CACHE_TTL_SECONDS.posts,
+      namespaces: [this.backendCache.getLikesNamespace()],
+      metricName: 'likes:detail',
+      loader: () => this.database.like.findUnique({ where: { id } }),
+    });
     if (!like) {
       this.logger.warn(`Like not found: ${id}`);
       throw new NotFoundException('Like not found');
@@ -135,13 +158,17 @@ export class LikesService {
         }),
       ]);
 
+      await this.backendCache.invalidateLikes();
+      await this.backendCache.invalidatePostsProjection();
       return like;
     }
 
-    return this.database.like.update({
+    const updated = await this.database.like.update({
       where: { id },
       data: updatedLike,
     });
+    await this.backendCache.invalidateLikes();
+    return updated;
   }
 
   async delete(id: string) {
@@ -160,6 +187,8 @@ export class LikesService {
       }),
     ]);
 
+    await this.backendCache.invalidateLikes();
+    await this.backendCache.invalidatePostsProjection();
     return like;
   }
 
@@ -184,6 +213,8 @@ export class LikesService {
       }),
     ]);
 
+    await this.backendCache.invalidateLikes();
+    await this.backendCache.invalidatePostsProjection();
     return existingLikes[0];
   }
 }
